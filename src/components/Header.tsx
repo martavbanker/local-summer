@@ -60,6 +60,12 @@ export const Header = ({ homePath = '' }: { homePath?: string }) => {
               The Camp
             </a>
             <a
+              href={`${homePath}#accommodation`}
+              className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#016278] hover:bg-[#016278] hover:text-white transition-all"
+            >
+              Accommodation
+            </a>
+            <a
               href={`${homePath}#about`}
               className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#016278] hover:bg-[#016278] hover:text-white transition-all"
             >
@@ -127,6 +133,13 @@ export const Header = ({ homePath = '' }: { homePath?: string }) => {
             className="block text-sm font-semibold uppercase tracking-wider text-[#5A5A40] py-1"
           >
             The Camp
+          </a>
+          <a
+            href={`${homePath}#accommodation`}
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-semibold uppercase tracking-wider text-[#5A5A40] py-1"
+          >
+            Accommodation
           </a>
           <a
             href={`${homePath}#about`}

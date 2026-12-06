@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { Pillars } from './components/Pillars';
+import { Accommodation } from './components/Accommodation';
 import { TheCamp } from './components/TheCamp';
 import { WhySpain } from './components/WhySpain';
 import { IncludedServices } from './components/IncludedServices';
@@ -52,6 +53,8 @@ export default function App() {
 
 {/* The Camp: Agora Portals International School */}
 <TheCamp onJoinWaitlist={handleScrollToWaitlist} />
+
+        <Accommodation />
 
         {/* About Us: Marta & Pilar story */}
         <AboutUs />
