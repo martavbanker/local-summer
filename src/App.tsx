@@ -38,22 +38,20 @@ export default function App() {
       
       <main>
         {/* Hero Section with Spanish Mediterranean landscape */}
-        <Hero onJoinWaitlist={handleScrollToWaitlist} />
+        <Hero />
 
-        {/* Core Pillars: Designed around real family life */}
-        <Pillars />
-
-        {/* Why Spain section */}
-        <WhySpain onJoinWaitlist={handleScrollToWaitlist} />
+        <section id="experience-mallorca" aria-labelledby="experience-mallorca-title" className="scroll-mt-24">
+          <span id="pillars" className="block scroll-mt-24" aria-hidden="true" />
+          <Pillars />
+          <WhySpain onJoinWaitlist={handleScrollToWaitlist} />
+          <DayInLife />
+        </section>
 
         {/* What's Included / No tourist traps */}
 <IncludedServices />
 
 {/* The Camp: Agora Portals International School */}
 <TheCamp onJoinWaitlist={handleScrollToWaitlist} />
-
-{/* Daily rhythm & US working hours alignment */}
-<DayInLife />
 
         {/* About Us: Marta & Pilar story */}
         <AboutUs />

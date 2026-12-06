@@ -42,16 +42,10 @@ export const Header = ({ homePath = '' }: { homePath?: string }) => {
           {/* Desktop Nav Links - Prominent Pill Tabs */}
           <nav className="hidden lg:flex items-center bg-[#F5F0E6]/95 border border-[#016278]/20 backdrop-blur-md p-1.5 rounded-full shadow-xs space-x-1">
             <a
-              href={`${homePath}#pillars`}
+              href={`${homePath}#experience-mallorca`}
               className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#016278] hover:bg-[#016278] hover:text-white transition-all"
             >
-              The Experience
-            </a>
-            <a
-              href={`${homePath}#why-mallorca`}
-              className="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider text-[#016278] hover:bg-[#016278] hover:text-white transition-all"
-            >
-              Why Mallorca
+              Experience Mallorca
             </a>
             <a
               href={`${homePath}#what-we-cover`}
@@ -114,18 +108,11 @@ export const Header = ({ homePath = '' }: { homePath?: string }) => {
       {mobileMenuOpen && (
         <div className="lg:hidden bg-[#FDFBF7] border-b border-[#D97757]/20 px-4 pt-3 pb-6 shadow-lg space-y-3">
           <a
-            href={`${homePath}#pillars`}
+            href={`${homePath}#experience-mallorca`}
             onClick={() => setMobileMenuOpen(false)}
             className="block text-sm font-semibold uppercase tracking-wider text-[#5A5A40] py-1"
           >
-            The Experience
-          </a>
-          <a
-            href={`${homePath}#why-mallorca`}
-            onClick={() => setMobileMenuOpen(false)}
-            className="block text-sm font-semibold uppercase tracking-wider text-[#5A5A40] py-1"
-          >
-            Why Mallorca
+            Experience Mallorca
           </a>
           <a
             href={`${homePath}#what-we-cover`}
