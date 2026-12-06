@@ -60,7 +60,7 @@ export default function App() {
         <AboutUs />
 
         {/* First Edition Callout */}
-        <FirstEditionCallout onJoinWaitlist={handleScrollToWaitlist} />
+        <FirstEditionCallout />
 
         {/* FAQ Section */}
         <FaqSection />

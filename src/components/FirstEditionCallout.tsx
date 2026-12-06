@@ -1,10 +1,4 @@
-import React from 'react';
-
-interface FirstEditionCalloutProps {
-  onJoinWaitlist: () => void;
-}
-
-export const FirstEditionCallout: React.FC<FirstEditionCalloutProps> = ({ onJoinWaitlist }) => {
+export const FirstEditionCallout = () => {
   return (
     <section className="bg-[#016278] text-white py-20 lg:py-28 px-4 sm:px-6 lg:px-8 border-t border-[#D97757]/20 text-center">
       <div className="max-w-3xl mx-auto space-y-8">
@@ -34,12 +28,12 @@ export const FirstEditionCallout: React.FC<FirstEditionCalloutProps> = ({ onJoin
           </h3>
 
           <div className="flex flex-col items-center space-y-3">
-            <button
-              onClick={onJoinWaitlist}
-              className="bg-[#D97757] hover:bg-[#c46142] text-white font-bold text-xs sm:text-sm uppercase tracking-widest px-8 py-4 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 focus:outline-none"
+            <a
+              href="/register"
+              className="bg-[#D97757] hover:bg-[#c46142] text-white font-bold text-xs sm:text-sm uppercase tracking-widest px-8 py-4 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
-              JOIN THE SUMMER 2027 WAITLIST
-            </button>
+              Register now
+            </a>
 
             <p className="text-xs text-white/70 max-w-md italic">
               No commitment required. Priority notification and curated Spanish Mediterranean inspiration straight to your inbox.
