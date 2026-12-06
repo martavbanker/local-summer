@@ -3,9 +3,10 @@ import { Palmtree, ArrowUp, Heart } from 'lucide-react';
 
 interface FooterProps {
   onJoinWaitlist: () => void;
+  homePath?: string;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onJoinWaitlist }) => {
+export const Footer: React.FC<FooterProps> = ({ onJoinWaitlist, homePath = '' }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -42,11 +43,11 @@ export const Footer: React.FC<FooterProps> = ({ onJoinWaitlist }) => {
               Navigation
             </h4>
             <ul className="space-y-2 text-xs sm:text-sm text-white/80">
-              <li><a href="#pillars" className="hover:text-[#F8C3B1] transition-colors">The Experience</a></li>
-              <li><a href="#why-spain" className="hover:text-[#F8C3B1] transition-colors">Why Spain</a></li>
-              <li><a href="#what-we-cover" className="hover:text-[#F8C3B1] transition-colors">What's Included</a></li>
-              <li><a href="#a-day-in-life" className="hover:text-[#F8C3B1] transition-colors">Spanish Schedule</a></li>
-              <li><a href="#faq" className="hover:text-[#F8C3B1] transition-colors">Parent FAQ</a></li>
+              <li><a href={`${homePath}#pillars`} className="hover:text-[#F8C3B1] transition-colors">The Experience</a></li>
+              <li><a href={`${homePath}#why-spain`} className="hover:text-[#F8C3B1] transition-colors">Why Spain</a></li>
+              <li><a href={`${homePath}#what-we-cover`} className="hover:text-[#F8C3B1] transition-colors">What's Included</a></li>
+              <li><a href={`${homePath}#a-day-in-life`} className="hover:text-[#F8C3B1] transition-colors">Spanish Schedule</a></li>
+              <li><a href={`${homePath}#faq`} className="hover:text-[#F8C3B1] transition-colors">Parent FAQ</a></li>
             </ul>
           </div>
 

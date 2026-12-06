@@ -1,4 +1,4 @@
-import React from 'react';
+import { useEffect } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { Pillars } from './components/Pillars';
@@ -13,6 +13,11 @@ import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 
 export default function App() {
+  useEffect(() => {
+    const section = document.getElementById(window.location.hash.slice(1));
+    section?.scrollIntoView({ behavior: 'instant' });
+  }, []);
+
   const handleScrollToWaitlist = () => {
     const element = document.getElementById('waitlist');
     if (element) {
@@ -29,7 +34,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8F6F0] text-[#132E2D] font-sans antialiased overflow-x-hidden selection:bg-[#7ED2C8] selection:text-[#132E2D]">
-      <Header onJoinWaitlist={handleScrollToWaitlist} />
+      <Header />
       
       <main>
         {/* Hero Section with Spanish Mediterranean landscape */}
