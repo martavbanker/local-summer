@@ -207,12 +207,12 @@ export const TheCamp: React.FC<TheCampProps> = ({ onJoinWaitlist }) => {
             </p>
 
             <div className="pt-2">
-              <button
-                onClick={onJoinWaitlist}
-                className="bg-[#D97757] hover:bg-[#c46142] text-white font-bold text-xs sm:text-sm uppercase tracking-widest px-8 py-3.5 rounded-full shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+              <a
+                href="/register"
+                className="inline-block bg-[#D97757] hover:bg-[#c46142] text-white font-bold text-xs sm:text-sm uppercase tracking-widest px-8 py-3.5 rounded-full shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
               >
-                JOIN THE SUMMER 2027 WAITLIST
-              </button>
+                Register now
+              </a>
             </div>
           </div>
         </div>

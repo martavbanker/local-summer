@@ -1,7 +1,8 @@
-import React from 'react';
+import { useEffect } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { Pillars } from './components/Pillars';
+import { Accommodation } from './components/Accommodation';
 import { TheCamp } from './components/TheCamp';
 import { WhySpain } from './components/WhySpain';
 import { IncludedServices } from './components/IncludedServices';
@@ -13,6 +14,11 @@ import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 
 export default function App() {
+  useEffect(() => {
+    const section = document.getElementById(window.location.hash.slice(1));
+    section?.scrollIntoView({ behavior: 'instant' });
+  }, []);
+
   const handleScrollToWaitlist = () => {
     const element = document.getElementById('waitlist');
     if (element) {
@@ -29,17 +35,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8F6F0] text-[#132E2D] font-sans antialiased overflow-x-hidden selection:bg-[#7ED2C8] selection:text-[#132E2D]">
-      <Header onJoinWaitlist={handleScrollToWaitlist} />
+      <Header />
       
       <main>
         {/* Hero Section with Spanish Mediterranean landscape */}
-        <Hero onJoinWaitlist={handleScrollToWaitlist} />
+        <Hero />
 
-        {/* Core Pillars: Designed around real family life */}
-        <Pillars />
-
-        {/* Why Spain section */}
-        <WhySpain onJoinWaitlist={handleScrollToWaitlist} />
+        <section id="experience-mallorca" aria-labelledby="experience-mallorca-title" className="scroll-mt-24">
+          <span id="pillars" className="block scroll-mt-24" aria-hidden="true" />
+          <Pillars />
+          <WhySpain onJoinWaitlist={handleScrollToWaitlist} />
+          <DayInLife />
+        </section>
 
         {/* What's Included / No tourist traps */}
 <IncludedServices />
@@ -47,14 +54,13 @@ export default function App() {
 {/* The Camp: Agora Portals International School */}
 <TheCamp onJoinWaitlist={handleScrollToWaitlist} />
 
-{/* Daily rhythm & US working hours alignment */}
-<DayInLife />
+        <Accommodation />
 
         {/* About Us: Marta & Pilar story */}
         <AboutUs />
 
         {/* First Edition Callout */}
-        <FirstEditionCallout onJoinWaitlist={handleScrollToWaitlist} />
+        <FirstEditionCallout />
 
         {/* FAQ Section */}
         <FaqSection />

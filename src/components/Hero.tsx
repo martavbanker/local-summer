@@ -1,11 +1,6 @@
-import React from 'react';
 import { IMAGES, FALLBACK_IMAGES } from '../data';
 
-interface HeroProps {
-  onJoinWaitlist: () => void;
-}
-
-export const Hero: React.FC<HeroProps> = ({ onJoinWaitlist }) => {
+export const Hero = () => {
   return (
     <section className="relative min-h-[92vh] flex items-center justify-center pt-24 pb-16 overflow-hidden">
       {/* Background Overlay */}
@@ -50,13 +45,13 @@ export const Hero: React.FC<HeroProps> = ({ onJoinWaitlist }) => {
 
         {/* Action Button & Micro-copy */}
         <div className="pt-4 flex flex-col items-center space-y-4">
-          <button
-            onClick={onJoinWaitlist}
+          <a
+            href="/register"
             id="hero-cta-button"
             className="bg-[#D97757] hover:bg-[#c46142] text-white font-bold text-xs sm:text-sm uppercase tracking-widest px-8 py-4 rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#D97757]"
           >
-            JOIN THE SUMMER 2027 WAITLIST
-          </button>
+            Register now
+          </a>
 
           <p className="text-xs text-white/75 max-w-md italic">
             Intentionally small cohort for our inaugural edition. Join the waitlist for priority access to dates and curated apartments.

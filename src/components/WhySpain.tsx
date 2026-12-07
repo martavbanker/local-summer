@@ -10,8 +10,8 @@ export const WhySpain: React.FC<WhySpainProps> = ({ onJoinWaitlist }) => {
   const [selectedHighlight, setSelectedHighlight] = useState(SPAIN_HIGHLIGHTS[0]);
 
   return (
-    <section id="why-mallorca" className="bg-[#FDFBF7] py-20 lg:py-28 px-4 sm:px-6 lg:px-8 relative scroll-mt-12">
-      <span id="why-spain" className="sr-only" aria-hidden="true" />
+    <section id="why-mallorca" className="bg-[#FDFBF7] py-20 lg:py-28 px-4 sm:px-6 lg:px-8 relative scroll-mt-24">
+      <span id="why-spain" className="absolute top-0 scroll-mt-24" aria-hidden="true" />
       <div className="max-w-6xl mx-auto space-y-16">
         
         {/* Header Content - Elegant & Concise */}
@@ -20,9 +20,9 @@ export const WhySpain: React.FC<WhySpainProps> = ({ onJoinWaitlist }) => {
             WHY MALLORCA?
           </span>
 
-          <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal text-[#5A5A40] leading-[1.12]">
+          <h3 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal text-[#5A5A40] leading-[1.12]">
             A slow-paced life with turquoise coves, pristine beaches, and sea access.
-          </h2>
+          </h3>
 
           <p className="text-base sm:text-xl text-[#5A5A40]/90 font-normal leading-relaxed">
             Crystal-clear waters. A vibrant Mediterranean culture, incredible food scene, world-class sports facilities, and an unforgettable environment for remote-working families.
@@ -74,9 +74,9 @@ export const WhySpain: React.FC<WhySpainProps> = ({ onJoinWaitlist }) => {
                 <Compass className="w-4 h-4 text-[#D97757]" />
                 THE MALLORCA SUMMER EXPERIENCE
               </span>
-              <h3 className="font-serif text-2xl sm:text-4xl text-[#5A5A40] font-normal mt-1">
+              <h4 className="font-serif text-2xl sm:text-4xl text-[#5A5A40] font-normal mt-1">
                 Why Mallorca is the ultimate summer home
-              </h3>
+              </h4>
             </div>
             <p className="text-xs text-[#5A5A40]/70 mt-2 md:mt-0">
               Click any element to explore Mediterranean life
@@ -143,9 +143,9 @@ export const WhySpain: React.FC<WhySpainProps> = ({ onJoinWaitlist }) => {
 
               <div className="md:w-1/2 p-6 sm:p-8 flex flex-col justify-between space-y-4">
                 <div className="space-y-3">
-                  <h4 className="font-serif text-2xl text-[#016278] font-normal">
+                  <h5 className="font-serif text-2xl text-[#016278] font-normal">
                     {selectedHighlight.name}
-                  </h4>
+                  </h5>
                   <p className="text-sm text-[#5A5A40] leading-relaxed">
                     {selectedHighlight.description}
                   </p>
