@@ -34,7 +34,10 @@ test('reject bad signatures, amount, terminal, merchant, currency and transactio
 });
 test('production and incomplete config are blocked', () => {
   const env = { VERCEL_ENV: 'preview', REDSYS_TEST_ENABLED: 'true', REDSYS_MERCHANT_CODE: config.merchant, REDSYS_TERMINAL: config.terminal, REDSYS_SECRET_KEY: secret, REDSYS_APP_ORIGIN: config.origin, REDSYS_TEST_ACCESS_CODE: config.accessCode, UPSTASH_REDIS_REST_URL: config.redisUrl, UPSTASH_REDIS_REST_TOKEN: config.redisToken };
-  assert.ok(testConfig(env)); assert.equal(testConfig({ ...env, VERCEL_ENV: 'production' }), null); assert.equal(testConfig({ ...env, REDSYS_SECRET_KEY: '' }), null);
+  assert.ok(testConfig(env));
+  const marketplace = { ...env, UPSTASH_REDIS_REST_URL: undefined, UPSTASH_REDIS_REST_TOKEN: undefined, KV_REST_API_URL: config.redisUrl, KV_REST_API_TOKEN: config.redisToken };
+  assert.equal(testConfig(marketplace).redisUrl, config.redisUrl); assert.equal(testConfig(marketplace).redisToken, config.redisToken);
+  assert.equal(testConfig({ ...env, VERCEL_ENV: 'production' }), null); assert.equal(testConfig({ ...env, REDSYS_SECRET_KEY: '' }), null);
 });
 test('only test email, correct child ages and explicit agreement; no contact data persisted', () => {
   const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 2, ages: [3, 5], acceptedTerms: true };

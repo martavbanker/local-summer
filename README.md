@@ -24,8 +24,8 @@ The test flow is intentionally unavailable on production, even if a test flag is
 | `REDSYS_SECRET_KEY` | Test encryption key from email (server only) |
 | `REDSYS_APP_ORIGIN` | Exact stable preview origin, e.g. `https://your-preview.vercel.app` |
 | `REDSYS_TEST_ACCESS_CODE` | Your own random secret, at least 16 characters, not the bank portal password |
-| `UPSTASH_REDIS_REST_URL` | Dedicated test database REST URL |
-| `UPSTASH_REDIS_REST_TOKEN` | Dedicated test database REST token (server only) |
+| `KV_REST_API_URL` | Automatically added by Vercel Marketplace (or `UPSTASH_REDIS_REST_URL`) |
+| `KV_REST_API_TOKEN` | Automatically added by Vercel Marketplace (or `UPSTASH_REDIS_REST_TOKEN`); server only |
 
 4. Open `/register` on the preview. Enter fictitious details, ages, acknowledge the mock terms and enter your private test access code. Submit, and enter the bank's accepted test card on Redsys (not on this website). The simulated amount is €2,000. The separate signed server-to-server notification must arrive before the browser shows verified payment. A redirect alone never marks a payment successful.
 5. Repeat with the declined test card and with a cancelled/abandoned checkout. Verify order references in Redsys administration. On an abandoned checkout, the test record stays pending until a signed result arrives or expires. Also verify duplicate notifications do not change a successful result, and that tampered signatures or wrong amount/currency/merchant are rejected. The callback is `/api/redsys?action=notify` (POST). Check its delivery in Redsys if the result remains pending.

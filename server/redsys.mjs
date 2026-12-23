@@ -11,8 +11,10 @@ export function testConfig(env = process.env) {
   // Deliberately fail closed: no production checkout or signature algorithm here.
   if (env.REDSYS_TEST_ENABLED !== 'true' || env.VERCEL_ENV !== 'preview') return null;
   const { REDSYS_MERCHANT_CODE: merchant, REDSYS_TERMINAL: terminal, REDSYS_SECRET_KEY: secret,
-    REDSYS_APP_ORIGIN: origin, REDSYS_TEST_ACCESS_CODE: accessCode,
-    UPSTASH_REDIS_REST_URL: redisUrl, UPSTASH_REDIS_REST_TOKEN: redisToken } = env;
+    REDSYS_APP_ORIGIN: origin, REDSYS_TEST_ACCESS_CODE: accessCode } = env;
+  // Vercel Marketplace uses KV_REST_API_*; accept those or a direct Upstash connection.
+  const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
+  const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
   if (!/^\d{9}$/.test(merchant || '') || !/^\d{1,3}$/.test(terminal || '') || !secret ||
     Buffer.from(secret, 'base64').length !== 24 || !accessCode || accessCode.length < 16 || !redisToken) return null;
   try {
