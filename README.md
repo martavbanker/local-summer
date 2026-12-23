@@ -1,26 +1,40 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# A Local Summer website
 
-# Run and deploy your AI Studio app
+React / TypeScript / Vite, deployed on Vercel. The home page and `/register` are separate HTML entry points.
 
-This contains everything you need to run your app locally.
+## Local development
 
-View your app in AI Studio: https://ai.studio/apps/430492ea-1f59-459f-b3d8-a1056bdd68b6
+Install dependencies with `npm install`, then run `npm run dev`. `npm run build` builds the frontend; `npm run lint` type-checks it. `npm run test:payments` runs the isolated Node tests. The payment API needs a Vercel Preview deployment (it is deliberately unavailable in local Vite and in production).
 
-## Run Locally
+## Redsys sandbox (Phase 1)
 
-**Prerequisites:**  Node.js
+The test flow is intentionally unavailable on production, even if a test flag is accidentally configured there. It only uses the Redsys test gateway and HMAC_SHA256_V1 as instructed by CaixaBank. There is no live gateway, production signing, or real family registration yet. The former Stripe link is no longer used. Do not copy passwords or keys into source or commit `.env` files.
 
+### Configure a test preview
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+1. Create a separate test branch and Vercel Preview deployment, leaving the current production deployment unchanged. Use a stable HTTPS preview hostname (without a trailing slash). It must be reachable by Redsys's notification server; if Vercel Deployment Protection blocks requests, configure an isolated publicly reachable preview or a supported narrow callback exception. Do not expose a Vercel bypass secret in the payment form. The test form is gated by a separate private access code and accepts only example.com emails. Do not use any real family details.
+2. In Vercel Marketplace, create/connect a dedicated Upstash Redis database for the preview. Use an EU region and do not connect production data. Set the REST URL and token for Preview only. The store records a test order, party counts/ages and mock acceptance, status token, signed result and timestamps, retaining them for seven days. It does not retain names or emails. No email is sent in the sandbox.
+3. Set the following environment variables in the Vercel project for Preview only (not Production), then redeploy:
 
-Open [the homepage](http://localhost:3000/) or [the registration page](http://localhost:3000/register). To preview the production build locally, run `npm run build` and `npm run preview`, then visit `/register` on the URL printed by Vite.
+| Variable | Value |
+| --- | --- |
+| `REDSYS_TEST_ENABLED` | `true` |
+| `REDSYS_MERCHANT_CODE` | Merchant code from CaixaBank's test email |
+| `REDSYS_TERMINAL` | Terminal from test email |
+| `REDSYS_SECRET_KEY` | Test encryption key from email (server only) |
+| `REDSYS_APP_ORIGIN` | Exact stable preview origin, e.g. `https://your-preview.vercel.app` |
+| `REDSYS_TEST_ACCESS_CODE` | Your own random secret, at least 16 characters, not the bank portal password |
+| `UPSTASH_REDIS_REST_URL` | Dedicated test database REST URL |
+| `UPSTASH_REDIS_REST_TOKEN` | Dedicated test database REST token (server only) |
 
-## Stripe payment link
+4. Open `/register` on the preview. Enter fictitious details, ages, acknowledge the mock terms and enter your private test access code. Submit, and enter the bank's accepted test card on Redsys (not on this website). The simulated amount is €2,000. The separate signed server-to-server notification must arrive before the browser shows verified payment. A redirect alone never marks a payment successful.
+5. Repeat with the declined test card and with a cancelled/abandoned checkout. Verify order references in Redsys administration. On an abandoned checkout, the test record stays pending until a signed result arrives or expires. Also verify duplicate notifications do not change a successful result, and that tampered signatures or wrong amount/currency/merchant are rejected. The callback is `/api/redsys?action=notify` (POST). Check its delivery in Redsys if the result remains pending.
+6. Once these end-to-end tests pass, contact CaixaBank as requested to obtain production access. Do not enable actual payment until the remaining production tasks are implemented and tested.
 
-Set `VITE_STRIPE_PAYMENT_LINK` in `.env.local` for local development and in the Vercel environment for the build you want to enable. Use the public HTTPS Stripe Payment Link from `buy.stripe.com` or a hosted Stripe Checkout URL from `checkout.stripe.com`. Restart Vite or rebuild after changing the value. Until a supported URL is set, the registration button is disabled and the waitlist remains available.
+## Terms and privacy (before launch)
+
+The latest supplied PDF still references Stripe in sections 3.2 and 14; correct these, complete the legal entity information, and secure approval of the final wording. Place the approved PDF at `public/documents/terms-and-conditions.pdf` and set `VITE_TERMS_PUBLISHED=true` to enable the common footer link. The sandbox acceptance is explicitly mock-only. Before production, add the final linked T&C with a versioned acceptance record, separate privacy/data-sharing information and acknowledgements as appropriate, legal notice, and production data retention policies. Never collect actual customer data in this preview.
+
+## Production blockers
+
+Production payment functionality is intentionally not implemented. Add HMAC_SHA512_V2 signing and verification against actual production credentials, durable transactional registration records, capacity and duplicate payment controls, versioned agreement acceptance, proper privacy safeguards, confirmation emails, refund and reconciliation workflows, rate limiting, and controlled real-payment testing. Confirm international cards and charges with CaixaBank. The current €2,000 test amount is fixed; a referral discount needs a validated server-side eligibility or refund flow before it can affect checkout.
