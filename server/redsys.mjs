@@ -1,10 +1,10 @@
 import { createCipheriv, createHmac, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
+import { TERMS_VERSION, TERMS_SHA256 } from '../shared/terms.mjs';
 
 export const TEST_GATEWAY = 'https://sis-t.redsys.es:25443/sis/realizarPago';
 export const SIGNATURE_VERSION = 'HMAC_SHA256_V1';
 export const AMOUNT = '200000';
 export const CURRENCY = '978';
-export const TEST_TERMS_VERSION = 'test-only-not-a-contract';
 export const RECORD_TTL = 7 * 86400;
 
 export function testConfig(env = process.env) {
@@ -91,6 +91,7 @@ export function validateTestRegistration(body) {
     !Number.isInteger(adults) || adults < 1 || adults > 10 || !Number.isInteger(children) || children < 0 || children > 10 ||
     !Array.isArray(ages) || ages.length !== children || ages.some(a => !Number.isInteger(a) || a < 0 || a > 17) ||
     body.acceptedTerms !== true) throw new Error('Invalid test registration. Use fictitious details and an @example.com address.');
+  if (body.termsVersion !== TERMS_VERSION) throw new Error('Terms & Conditions have changed. Refresh the page and review them before continuing.');
   // Only test orders are stored. No actual family information is needed for gateway testing.
-  return { adults, children, ages, termsVersion: TEST_TERMS_VERSION, termsAcceptedAt: new Date().toISOString() };
+  return { adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: new Date().toISOString(), termsAcceptanceMode: 'test' };
 }

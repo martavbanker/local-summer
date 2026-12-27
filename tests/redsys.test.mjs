@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { TERMS_VERSION, TERMS_URL, TERMS_SHA256 } from '../shared/terms.mjs';
 import { sign, paymentFields, testConfig, verifyNotification, validateTestRegistration, AMOUNT, SIGNATURE_VERSION } from '../server/redsys.mjs';
 
 const secret = Buffer.alloc(24, 0x42).toString('base64');
@@ -39,10 +41,18 @@ test('production and incomplete config are blocked', () => {
   assert.equal(testConfig(marketplace).redisUrl, config.redisUrl); assert.equal(testConfig(marketplace).redisToken, config.redisToken);
   assert.equal(testConfig({ ...env, VERCEL_ENV: 'production' }), null); assert.equal(testConfig({ ...env, REDSYS_SECRET_KEY: '' }), null);
 });
-test('only test email, correct child ages and explicit agreement; no contact data persisted', () => {
-  const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 2, ages: [3, 5], acceptedTerms: true };
+test('published terms PDF matches the version and recorded checksum', () => {
+  const pdf = readFileSync(new URL(`../public${TERMS_URL}`, import.meta.url));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(createHash('sha256').update(pdf).digest('hex'), TERMS_SHA256);
+});
+test('only test email, correct child ages and explicit agreement to current terms; no contact data persisted', () => {
+  const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 2, ages: [3, 5], acceptedTerms: true, termsVersion: TERMS_VERSION };
   const record = validateTestRegistration(sample); assert.equal(record.email, undefined); assert.equal(record.firstName, undefined); assert.ok(record.termsAcceptedAt);
+  assert.equal(record.termsVersion, TERMS_VERSION); assert.equal(record.termsSha256, TERMS_SHA256); assert.equal(record.termsAcceptanceMode, 'test');
   assert.throws(() => validateTestRegistration({ ...sample, email: 'real@domain.com' })); assert.throws(() => validateTestRegistration({ ...sample, ages: [3] })); assert.throws(() => validateTestRegistration({ ...sample, acceptedTerms: false }));
+  assert.throws(() => validateTestRegistration({ ...sample, termsVersion: undefined }));
+  assert.throws(() => validateTestRegistration({ ...sample, termsVersion: 'older-version' }));
 });
 
 test('API sandbox checks origin, test password and verified callback before status changes', async () => {
@@ -71,10 +81,15 @@ test('API sandbox checks origin, test password and verified callback before stat
     return output;
   }
   try {
-    const registration = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 1, ages: [5], acceptedTerms: true, accessCode: config.accessCode };
+    const registration = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 1, ages: [5], acceptedTerms: true, termsVersion: TERMS_VERSION, accessCode: config.accessCode };
     assert.equal((await invoke('start', registration, 'https://other.invalid')).code, 403);
     assert.equal((await invoke('start', { ...registration, accessCode: 'wrong' })).code, 403);
+    assert.equal((await invoke('start', { ...registration, acceptedTerms: false })).code, 400);
+    assert.equal((await invoke('start', { ...registration, termsVersion: 'older-version' })).code, 400);
+    assert.equal(records.size, 0);
     const start = await invoke('start', registration); assert.equal(start.code, 200);
+    const stored = JSON.parse([...records.values()][0]);
+    assert.equal(stored.termsVersion, TERMS_VERSION); assert.equal(stored.termsSha256, TERMS_SHA256); assert.ok(stored.termsAcceptedAt); assert.equal(stored.termsAcceptanceMode, 'test');
     const { order: orderId, token } = start.body;
     assert.equal((await invoke('status', { order: orderId, token })).body.status, 'pending');
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId, Ds_Amount: '1' }))).code, 400);

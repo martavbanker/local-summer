@@ -53,7 +53,7 @@ const options = [
     ],
     link: {
       label: 'Enquire about villa options',
-      href: 'mailto:alocalsummer@gmail.com?subject=Summer%202027%20villa%20options',
+      href: 'mailto:info@alocalsummer.com?subject=Summer%202027%20villa%20options',
     },
   },
 ];
