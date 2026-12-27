@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { termsUrl, termsVersion } from '../registrationConfig';
+import { termsUrl, termsVersion, privacyUrl, privacyVersion } from '../registrationConfig';
 
 const inputStyle = 'w-full rounded-lg border border-[#016278]/30 bg-white px-3 py-2 text-sm text-[#132E2D] focus:outline-[#016278]';
 const buttonStyle = 'rounded-full bg-[#016278] px-6 py-3 text-xs font-bold uppercase tracking-widest text-white disabled:opacity-50';
@@ -65,7 +65,8 @@ export function TestRegistration() {
       const result = await call('start', {
         firstName: data.get('firstName'), lastName: data.get('lastName'), email: data.get('email'),
         adults: Number(data.get('adults')), children, ages: Array.from({ length: children }, (_, i) => Number(data.get(`age${i}`))),
-        acceptedTerms: data.get('terms') === 'on', termsVersion, accessCode: data.get('accessCode'),
+        acceptedTerms: data.get('terms') === 'on', termsVersion,
+        acknowledgedPrivacy: data.get('privacy') === 'on', privacyVersion, accessCode: data.get('accessCode'),
       });
       if (result.gateway !== gateway || !result.fields || typeof result.order !== 'string' || typeof result.token !== 'string') throw new Error('Invalid gateway response.');
       sessionStorage.setItem(sessionKey, JSON.stringify({ order: result.order, token: result.token }));
@@ -107,6 +108,8 @@ export function TestRegistration() {
     <div className="space-y-2 border-t border-[#016278]/20 pt-4 text-sm">
       <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[#016278] underline underline-offset-2">Read the Terms &amp; Conditions (PDF, opens in a new tab)</a>
       <label className="flex items-start gap-2"><input className="mt-1 accent-[#016278]" name="terms" type="checkbox" required /><span>I have read and agree to the Terms &amp; Conditions.</span></label>
+      <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className="inline-block pt-2 font-medium text-[#016278] underline underline-offset-2">Read the Privacy Policy (PDF, opens in a new tab)</a>
+      <label className="flex items-start gap-2"><input className="mt-1 accent-[#016278]" name="privacy" type="checkbox" required /><span>I acknowledge that I have read the Privacy Policy and understand how my family's information will be used and shared, where necessary, to coordinate our participation.</span></label>
       <p className="text-xs text-[#5A5A40]">Test acceptance only. No real contract or registration is created.</p>
     </div>
     <label className="block text-sm">Test access code<input name="accessCode" className={inputStyle} type="password" autoComplete="off" required /></label>

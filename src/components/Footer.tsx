@@ -1,6 +1,6 @@
 import React from 'react';
 import { Palmtree, ArrowUp } from 'lucide-react';
-import { termsUrl } from '../registrationConfig';
+import { termsUrl, privacyUrl } from '../registrationConfig';
 
 interface FooterProps {
   onJoinWaitlist: () => void;
@@ -77,7 +77,10 @@ export const Footer: React.FC<FooterProps> = ({ onJoinWaitlist, homePath = '' })
         <div className="border-t border-white/15 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/60">
           <p>© {new Date().getFullYear()} Local Summer. All rights reserved. Designed for Spain Mediterranean Living.</p>
           
-          <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#F8C3B1] underline">Terms &amp; Conditions</a>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#F8C3B1] underline">Terms &amp; Conditions</a>
+            <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#F8C3B1] underline">Privacy Policy</a>
+          </div>
           <button
             onClick={scrollToTop}
             className="flex items-center gap-1.5 text-white/80 hover:text-[#D97757] transition-colors focus:outline-none font-medium"

@@ -1,5 +1,6 @@
 import { createCipheriv, createHmac, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
 import { TERMS_VERSION, TERMS_SHA256 } from '../shared/terms.mjs';
+import { PRIVACY_VERSION, PRIVACY_SHA256 } from '../shared/privacy.mjs';
 
 export const TEST_GATEWAY = 'https://sis-t.redsys.es:25443/sis/realizarPago';
 export const SIGNATURE_VERSION = 'HMAC_SHA256_V1';
@@ -92,6 +93,9 @@ export function validateTestRegistration(body) {
     !Array.isArray(ages) || ages.length !== children || ages.some(a => !Number.isInteger(a) || a < 0 || a > 17) ||
     body.acceptedTerms !== true) throw new Error('Invalid test registration. Use fictitious details and an @example.com address.');
   if (body.termsVersion !== TERMS_VERSION) throw new Error('Terms & Conditions have changed. Refresh the page and review them before continuing.');
+  if (body.acknowledgedPrivacy !== true) throw new Error('Please read and acknowledge the Privacy Policy before continuing.');
+  if (body.privacyVersion !== PRIVACY_VERSION) throw new Error('The Privacy Policy has changed. Refresh the page and review it before continuing.');
   // Only test orders are stored. No actual family information is needed for gateway testing.
-  return { adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: new Date().toISOString(), termsAcceptanceMode: 'test' };
+  const acknowledgedAt = new Date().toISOString();
+  return { adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: acknowledgedAt, termsAcceptanceMode: 'test', privacyVersion: PRIVACY_VERSION, privacySha256: PRIVACY_SHA256, privacyAcknowledgedAt: acknowledgedAt, privacyAcknowledgmentMode: 'test' };
 }
