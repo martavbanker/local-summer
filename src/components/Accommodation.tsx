@@ -2,6 +2,7 @@ const options = [
   {
     title: 'One-bedroom apartment',
     price: '€2,000',
+    priceUnit: 'per week',
     features: [
       'A convenient home base, with families staying together in the same building',
       'Additional studios for families who need extra space, starting at €1,295 per week',
@@ -19,6 +20,7 @@ const options = [
   {
     title: 'One- and two-bedroom suites',
     price: '€4,000',
+    priceUnit: 'per week',
     features: [
       'More room for families during their stay',
       'Beach resort with pool access and other hotel amenities',
@@ -36,7 +38,8 @@ const options = [
   {
     title: 'The private villa experience',
     price: '€11,000',
-    stay: 'Per villa for a four-week stay',
+    priceUnit: 'per villa per week',
+    stay: 'From €44,000 per villa for the full four-week stay',
     description: 'An elevated way to spend the summer with more privacy, space, and amenities.',
     features: [
       '4–6 bedrooms, with the option to share with another family',
@@ -65,9 +68,14 @@ export const Accommodation = () => (
     className="scroll-mt-24 border-t border-[#016278]/20 bg-[#F5F0E6] px-4 py-20 sm:px-6 lg:px-8 lg:py-28"
   >
     <div className="mx-auto max-w-6xl space-y-10">
-      <h2 id="accommodation-title" className="font-serif text-4xl font-normal text-[#016278] sm:text-6xl">
-        Accommodation
-      </h2>
+      <div className="space-y-4">
+        <h2 id="accommodation-title" className="font-serif text-4xl font-normal text-[#016278] sm:text-6xl">
+          Accommodation
+        </h2>
+        <p className="max-w-3xl text-base leading-relaxed text-[#5A5A40] sm:text-lg">
+          Find the home base that works best for your family. Choose from our curated accommodation options below, or book your own place in Mallorca. You do not need to stay at one of our recommended properties to join A Local Summer.
+        </p>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {options.map((option) => (
@@ -87,7 +95,7 @@ export const Accommodation = () => (
 
             <div className="flex flex-1 flex-col gap-3">
               <h3 className="font-serif text-3xl leading-tight text-[#016278] lg:min-h-[2lh]">{option.title}</h3>
-              <p className="font-bold text-[#016278]">Starting at {option.price} per week</p>
+              <p className="font-bold text-[#016278]">Starting at {option.price} {option.priceUnit}</p>
               {option.stay && <p className="text-sm font-medium text-[#5A5A40]">{option.stay}</p>}
               {option.description && (
                 <p className="text-sm leading-relaxed text-[#5A5A40]">{option.description}</p>
@@ -103,10 +111,22 @@ export const Accommodation = () => (
         ))}
       </div>
 
+      <article className="rounded-3xl border border-[#016278]/20 bg-[#FDFBF7] p-6 sm:p-8">
+        <div className="max-w-3xl space-y-3">
+          <h3 className="font-serif text-3xl leading-tight text-[#016278]">Book your own accommodation</h3>
+          <p className="text-base leading-relaxed text-[#5A5A40]">
+            Prefer a different hotel, apartment, villa or holiday rental? You're welcome to arrange your own stay and still take part in the full A Local Summer community experience.
+          </p>
+          <p className="text-sm leading-relaxed text-[#5A5A40]">
+            We recommend staying near Portals Nous so that camp drop-offs, pick-ups and getting together with other families are convenient.
+          </p>
+        </div>
+      </article>
+
       <div className="space-y-3 border-t border-[#016278]/20 pt-8">
-        <h3 className="font-serif text-2xl text-[#016278]">How registration works</h3>
+        <h3 className="font-serif text-2xl text-[#016278]">How accommodation booking works</h3>
         <p className="text-sm leading-relaxed text-[#5A5A40]">
-          Registration details will be provided around January 14. Payments are made directly to our hotel partners.
+          Booking details for our recommended properties will be provided around January 14, subject to availability. Accommodation is booked and paid for directly with your chosen provider, separately from the community fee.
         </p>
       </div>
     </div>

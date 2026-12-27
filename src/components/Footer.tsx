@@ -47,6 +47,7 @@ export const Footer: React.FC<FooterProps> = ({ onJoinWaitlist, homePath = '' })
               <li><a href={`${homePath}#experience-mallorca`} className="hover:text-[#F8C3B1] transition-colors">Experience Mallorca</a></li>
               <li><a href={`${homePath}#what-we-cover`} className="hover:text-[#F8C3B1] transition-colors">What's Included</a></li>
               <li><a href={`${homePath}#a-day-in-life`} className="hover:text-[#F8C3B1] transition-colors">Spanish Schedule</a></li>
+              <li><a href={`${homePath}#accommodation`} className="hover:text-[#F8C3B1] transition-colors">Accommodation</a></li>
               <li><a href={`${homePath}#faq`} className="hover:text-[#F8C3B1] transition-colors">Parent FAQ</a></li>
             </ul>
           </div>
