@@ -53,7 +53,7 @@ test('privacy policy PDF matches the version and recorded checksum', () => {
   assert.equal(createHash('sha256').update(pdf).digest('hex'), PRIVACY_SHA256);
 });
 test('only test email, correct child ages, current terms and privacy acknowledgment; no contact data persisted', () => {
-  const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 2, ages: [3, 5], acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION };
+  const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', phone: '+1 202 555 0142', country: 'United States', adults: 2, children: 2, ages: [3, 5], accommodation: 'independent', referredBy: 'Example Family', comments: 'Test comment', acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION };
   const record = validateTestRegistration(sample); assert.equal(record.email, undefined); assert.equal(record.firstName, undefined); assert.ok(record.termsAcceptedAt);
   assert.equal(record.termsVersion, TERMS_VERSION); assert.equal(record.termsSha256, TERMS_SHA256); assert.equal(record.termsAcceptanceMode, 'test');
   assert.equal(record.privacyVersion, PRIVACY_VERSION); assert.equal(record.privacySha256, PRIVACY_SHA256); assert.equal(record.privacyAcknowledgmentMode, 'test'); assert.ok(record.privacyAcknowledgedAt);
@@ -64,6 +64,14 @@ test('only test email, correct child ages, current terms and privacy acknowledgm
   assert.throws(() => validateTestRegistration({ ...sample, acknowledgedPrivacy: undefined }));
   assert.throws(() => validateTestRegistration({ ...sample, privacyVersion: undefined }));
   assert.throws(() => validateTestRegistration({ ...sample, privacyVersion: 'older-version' }));
+  for (const field of ['firstName', 'lastName', 'email', 'phone', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(Object.hasOwn(record, field), false);
+  assert.throws(() => validateTestRegistration({ ...sample, phone: '5551234' }));
+  assert.throws(() => validateTestRegistration({ ...sample, phone: '' }));
+  assert.throws(() => validateTestRegistration({ ...sample, country: ' ' }));
+  assert.throws(() => validateTestRegistration({ ...sample, accommodation: 'unknown' }));
+  assert.throws(() => validateTestRegistration({ ...sample, referredBy: 'a'.repeat(161) }));
+  assert.throws(() => validateTestRegistration({ ...sample, comments: 'a'.repeat(501) }));
+  assert.doesNotThrow(() => validateTestRegistration({ ...sample, accommodation: '', referredBy: '', comments: '' }));
 });
 
 test('API sandbox checks origin, test password and verified callback before status changes', async () => {
@@ -92,16 +100,22 @@ test('API sandbox checks origin, test password and verified callback before stat
     return output;
   }
   try {
-    const registration = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', adults: 2, children: 1, ages: [5], acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION, accessCode: config.accessCode };
+    const registration = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', phone: '+1 202 555 0142', country: 'United States', adults: 2, children: 1, ages: [5], accommodation: 'independent', referredBy: 'Example Family', comments: 'Test only', acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION, accessCode: config.accessCode };
     assert.equal((await invoke('start', registration, 'https://other.invalid')).code, 403);
     assert.equal((await invoke('start', { ...registration, accessCode: 'wrong' })).code, 403);
     assert.equal((await invoke('start', { ...registration, acceptedTerms: false })).code, 400);
     assert.equal((await invoke('start', { ...registration, termsVersion: 'older-version' })).code, 400);
     assert.equal((await invoke('start', { ...registration, acknowledgedPrivacy: false })).code, 400);
     assert.equal((await invoke('start', { ...registration, privacyVersion: 'older-version' })).code, 400);
+    assert.equal((await invoke('start', { ...registration, phone: '' })).code, 400);
+    assert.equal((await invoke('start', { ...registration, country: '' })).code, 400);
     assert.equal(records.size, 0);
     const start = await invoke('start', registration); assert.equal(start.code, 200);
     const stored = JSON.parse([...records.values()][0]);
+    for (const field of ['firstName', 'lastName', 'email', 'phone', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(Object.hasOwn(stored, field), false);
+    const params = JSON.parse(Buffer.from(start.body.fields.Ds_MerchantParameters, 'base64'));
+    assert.equal(params.DS_MERCHANT_AMOUNT, AMOUNT);
+    assert.equal(JSON.stringify(params).includes('Example Family'), false);
     assert.equal(stored.termsVersion, TERMS_VERSION); assert.equal(stored.termsSha256, TERMS_SHA256); assert.ok(stored.termsAcceptedAt); assert.equal(stored.termsAcceptanceMode, 'test');
     assert.equal(stored.privacyVersion, PRIVACY_VERSION); assert.equal(stored.privacySha256, PRIVACY_SHA256); assert.ok(stored.privacyAcknowledgedAt); assert.equal(stored.privacyAcknowledgmentMode, 'test');
     const { order: orderId, token } = start.body;

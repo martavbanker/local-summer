@@ -25,7 +25,7 @@ function RegistrationPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className={testAvailable ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'grid gap-6 md:grid-cols-2'}>
           <section className={layoutStyle + ' bg-[#F5F0E6]'}>
             <div className="space-y-2">
               <h2 className="font-serif text-3xl text-[#016278] sm:text-4xl">Ready to join us?</h2>
@@ -44,7 +44,7 @@ function RegistrationPage() {
               </button>
             )}
             <div className="mx-auto max-w-sm space-y-3 text-sm leading-relaxed text-[#5A5A40]">
-              <p>The community fee is €2,000 per family and covers all community events throughout the four-week program.</p>
+              {!testAvailable && <p>The community fee is €2,000 per family and covers all community events throughout the four-week program.</p>}
               {!testAvailable && (
                 <p id="registration-status" className="font-semibold">Online registration is not yet available.</p>
               )}

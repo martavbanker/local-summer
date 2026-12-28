@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { termsUrl, termsVersion, privacyUrl, privacyVersion } from '../registrationConfig';
+import { ACCOMMODATION_PREFERENCES } from '../../shared/registration.mjs';
 
 const inputStyle = 'w-full rounded-lg border border-[#016278]/30 bg-white px-3 py-2 text-sm text-[#132E2D] focus:outline-[#016278]';
+const sectionStyle = 'space-y-3 border-t border-[#016278]/20 pt-5';
 const buttonStyle = 'rounded-full bg-[#016278] px-6 py-3 text-xs font-bold uppercase tracking-widest text-white disabled:opacity-50';
 const gateway = 'https://sis-t.redsys.es:25443/sis/realizarPago';
 const sessionKey = 'als-redsys-test-order';
@@ -64,7 +66,9 @@ export function TestRegistration() {
     try {
       const result = await call('start', {
         firstName: data.get('firstName'), lastName: data.get('lastName'), email: data.get('email'),
+        phone: data.get('phone'), country: data.get('country'),
         adults: Number(data.get('adults')), children, ages: Array.from({ length: children }, (_, i) => Number(data.get(`age${i}`))),
+        accommodation: data.get('accommodation'), referredBy: data.get('referredBy'), comments: data.get('comments'),
         acceptedTerms: data.get('terms') === 'on', termsVersion,
         acknowledgedPrivacy: data.get('privacy') === 'on', privacyVersion, accessCode: data.get('accessCode'),
       });
@@ -95,16 +99,42 @@ export function TestRegistration() {
     <div className="rounded-lg border border-[#D97757]/50 bg-[#FDFBF7] p-3 text-sm">
       <strong>Internal test only.</strong> Use fictitious family details and an @example.com email. No money will be charged.
     </div>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm">First name<input name="firstName" className={inputStyle} required maxLength={80} defaultValue="Test" /></label>
-      <label className="text-sm">Last name<input name="lastName" className={inputStyle} required maxLength={80} defaultValue="Family" /></label>
+    <fieldset className="space-y-3">
+      <legend className="font-serif text-2xl text-[#016278]">Parent or guardian details</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">First name<input name="firstName" className={inputStyle} required maxLength={80} defaultValue="Test" /></label>
+        <label className="text-sm">Last name<input name="lastName" className={inputStyle} required maxLength={80} defaultValue="Family" /></label>
+      </div>
+      <label className="block text-sm">Email address<input name="email" type="email" className={inputStyle} required maxLength={120} defaultValue="test@example.com" /></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">Phone (with country code)<input name="phone" type="tel" className={inputStyle} required maxLength={30} defaultValue="+1 202 555 0142" /></label>
+        <label className="text-sm">Country of residence<input name="country" className={inputStyle} required maxLength={80} defaultValue="United States" /></label>
+      </div>
+    </fieldset>
+    <fieldset className={sectionStyle}>
+      <legend className="font-serif text-2xl text-[#016278]">Your family</legend>
+      <div className="grid gap-3 grid-cols-2">
+        <label className="text-sm">Adults attending<select name="adults" className={inputStyle} defaultValue="2">{Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+        <label className="text-sm">Children attending<select className={inputStyle} value={children} onChange={e => setChildren(Number(e.target.value))}>{Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></label>
+      </div>
+      {children > 0 && <div className="space-y-2">
+        <p className="text-sm text-[#5A5A40]">Please enter each child's age when the program begins on June 20, 2027.</p>
+        <div className="grid gap-3 grid-cols-2">{Array.from({ length: children }, (_, i) => <label key={i} className="text-sm">Child {i + 1} age<input name={`age${i}`} type="number" min="0" max="17" step="1" className={inputStyle} required /></label>)}</div>
+      </div>}
+    </fieldset>
+    <fieldset className={sectionStyle}>
+      <legend className="font-serif text-2xl text-[#016278]">Planning your stay</legend>
+      <label className="block text-sm">Accommodation preference (optional)<select name="accommodation" className={inputStyle} defaultValue="">{ACCOMMODATION_PREFERENCES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <p className="text-xs leading-relaxed text-[#5A5A40]">This is a preference, not a reservation. You can book your own accommodation. Camp and accommodation are booked and paid for separately.</p>
+      <label className="block text-sm">Referred by another family? (optional)<input name="referredBy" className={inputStyle} maxLength={160} placeholder="Name of referring family" /></label>
+      <p className="text-xs text-[#5A5A40]">Any eligible referral discount will be handled separately. It does not change the checkout amount.</p>
+      <label className="block text-sm">Additional comments (optional)<textarea name="comments" className={inputStyle} rows={3} maxLength={500} placeholder="Anything else you'd like us to know?" /></label>
+      <p className="text-xs text-[#5A5A40]">Please do not include medical information, passport numbers or payment card details.</p>
+    </fieldset>
+    <div className="rounded-xl border border-[#016278]/20 bg-[#FDFBF7] p-4 space-y-2">
+      <div className="flex items-baseline justify-between gap-3"><h3 className="font-serif text-xl text-[#016278]">Community fee</h3><span className="text-xl font-bold text-[#016278]">€2,000</span></div>
+      <p className="text-sm text-[#5A5A40]">Per family, covering all community events throughout the four-week program. Camp and accommodation are not included in this payment.</p>
     </div>
-    <label className="block text-sm">Email address<input name="email" type="email" className={inputStyle} required maxLength={120} defaultValue="test@example.com" /></label>
-    <div className="grid gap-3 grid-cols-2">
-      <label className="text-sm">Adults<select name="adults" className={inputStyle} defaultValue="2">{Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
-      <label className="text-sm">Children<select className={inputStyle} value={children} onChange={e => setChildren(Number(e.target.value))}>{Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></label>
-    </div>
-    {children > 0 && <div className="grid gap-3 grid-cols-2">{Array.from({ length: children }, (_, i) => <label key={i} className="text-sm">Child {i + 1} age<input name={`age${i}`} type="number" min="0" max="17" step="1" className={inputStyle} required /></label>)}</div>}
     <div className="space-y-2 border-t border-[#016278]/20 pt-4 text-sm">
       <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[#016278] underline underline-offset-2">Read the Terms &amp; Conditions (PDF, opens in a new tab)</a>
       <label className="flex items-start gap-2"><input className="mt-1 accent-[#016278]" name="terms" type="checkbox" required /><span>I have read and agree to the Terms &amp; Conditions.</span></label>
