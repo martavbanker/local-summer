@@ -1,4 +1,4 @@
-import { createCipheriv, createHmac, timingSafeEqual, randomBytes, randomInt } from 'node:crypto';
+import { createCipheriv, createHmac, timingSafeEqual, randomInt } from 'node:crypto';
 import { TERMS_VERSION, TERMS_SHA256 } from '../shared/terms.mjs';
 import { PRIVACY_VERSION, PRIVACY_SHA256 } from '../shared/privacy.mjs';
 import { ACCOMMODATION_PREFERENCES } from '../shared/registration.mjs';
@@ -14,17 +14,16 @@ export function testConfig(env = process.env) {
   if (env.REDSYS_TEST_ENABLED !== 'true' || env.VERCEL_ENV !== 'preview') return null;
   const { REDSYS_MERCHANT_CODE: merchant, REDSYS_TERMINAL: terminal, REDSYS_SECRET_KEY: secret,
     REDSYS_APP_ORIGIN: origin, REDSYS_TEST_ACCESS_CODE: accessCode } = env;
-  // Vercel Marketplace uses KV_REST_API_*; accept those or a direct Upstash connection.
-  const redisUrl = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
-  const redisToken = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
+  const databaseUrl = env.DATABASE_URL;
   if (!/^\d{9}$/.test(merchant || '') || !/^\d{1,3}$/.test(terminal || '') || !secret ||
-    Buffer.from(secret, 'base64').length !== 24 || !accessCode || accessCode.length < 16 || !redisToken) return null;
+    Buffer.from(secret, 'base64').length !== 24 || !accessCode || accessCode.length < 16) return null;
   try {
-    const app = new URL(origin); const redis = new URL(redisUrl);
+    const app = new URL(origin); const db = new URL(databaseUrl);
     if (app.protocol !== 'https:' || app.origin !== origin || app.username || app.password ||
-      redis.protocol !== 'https:' || !redis.hostname.endsWith('.upstash.io') || redis.username || redis.password || redis.pathname !== '/' || redis.search || redis.hash) return null;
+      !['postgres:', 'postgresql:'].includes(db.protocol) || !db.hostname.endsWith('.neon.tech') ||
+      !db.username || !db.password || !['require', 'verify-full'].includes(db.searchParams.get('sslmode'))) return null;
   } catch { return null; }
-  return { merchant, terminal, secret, origin, accessCode, redisUrl, redisToken };
+  return { merchant, terminal, secret, origin, accessCode, databaseUrl };
 }
 
 export function safeEqual(a, b) {
@@ -49,7 +48,11 @@ export function sign(parameters, order, secret) {
 export function newOrder() {
   return String(randomInt(100000000000, 1000000000000));
 }
-export function newStatusToken() { return randomBytes(32).toString('hex'); }
+// Test-only, order-bound capability. Rotating the private access code invalidates
+// old browser status tokens. Never expose the code or this HMAC key to the client.
+export function testStatusToken(config, order) {
+  return createHmac('sha256', config.accessCode).update('als:neon:test:status:v1:' + order).digest('hex');
+}
 
 export function paymentFields(config, order) {
   const notify = new URL('/api/redsys?action=notify', config.origin);
@@ -82,7 +85,7 @@ export function verifyNotification(body, config) {
     String(data.Ds_Currency) !== CURRENCY || String(data.Ds_TransactionType) !== '0' ||
     !/^\d{4}$/.test(String(data.Ds_Response))) throw new Error('Unexpected transaction parameters');
   const response = String(data.Ds_Response);
-  return { order, response, status: Number(response) <= 99 ? 'approved' : 'declined' };
+  return { order, response, status: Number(response) <= 99 ? 'approved' : response === '9915' ? 'cancelled' : 'declined' };
 }
 
 export function validateTestRegistration(body) {
@@ -100,7 +103,7 @@ export function validateTestRegistration(body) {
   if (body.termsVersion !== TERMS_VERSION) throw new Error('Terms & Conditions have changed. Refresh the page and review them before continuing.');
   if (body.acknowledgedPrivacy !== true) throw new Error('Please read and acknowledge the Privacy Policy before continuing.');
   if (body.privacyVersion !== PRIVACY_VERSION) throw new Error('The Privacy Policy has changed. Refresh the page and review it before continuing.');
-  // Only test orders are stored. No actual family information is needed for gateway testing.
+  // Test-only records: callers must use fictitious details.
   const acknowledgedAt = new Date().toISOString();
-  return { adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: acknowledgedAt, termsAcceptanceMode: 'test', privacyVersion: PRIVACY_VERSION, privacySha256: PRIVACY_SHA256, privacyAcknowledgedAt: acknowledgedAt, privacyAcknowledgmentMode: 'test' };
+  return { firstName, lastName, email, phone: phone.replace(/[\s()-]/g, ''), country, accommodation, referredBy, comments, adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: acknowledgedAt, termsAcceptanceMode: 'test', privacyVersion: PRIVACY_VERSION, privacySha256: PRIVACY_SHA256, privacyAcknowledgedAt: acknowledgedAt, privacyAcknowledgmentMode: 'test' };
 }

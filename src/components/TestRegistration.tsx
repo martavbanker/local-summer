@@ -86,9 +86,9 @@ export function TestRegistration() {
 
   if (showResult) return <div className="space-y-4 text-left" aria-live="polite">
     <p className="text-xs font-bold uppercase tracking-widest text-[#016278]">Test payment result</p>
-    <h3 className="font-serif text-2xl">{status === 'approved' ? 'Test payment verified' : status === 'declined' ? 'Test payment not approved' : status === 'missing' ? 'No test order in this browser' : status === 'unavailable' ? 'Unable to check status' : 'Awaiting payment verification'}</h3>
+    <h3 className="font-serif text-2xl">{status === 'approved' ? 'Test payment verified' : status === 'cancelled' ? 'Test payment cancelled' : status === 'declined' ? 'Test payment not approved' : status === 'missing' ? 'No test order in this browser' : status === 'unavailable' ? 'Unable to check status' : 'Awaiting payment verification'}</h3>
     {reference && <p className="text-sm">Order: {reference}{responseCode && ` · Response: ${responseCode}`}</p>}
-    <p className="text-sm">{status === 'approved' ? 'The signed Redsys test notification was verified. No money was charged and no actual registration was created.' : 'No actual registration has been created. A return from Redsys alone does not confirm payment.'}</p>
+    <p className="text-sm">{status === 'approved' ? 'The signed Redsys test notification was verified and the fictitious family registration was recorded in the test database. No money was charged and no real registration was created.' : 'No actual registration has been created. A return from Redsys alone does not confirm payment.'}</p>
     <div className="flex flex-wrap gap-2">
       <button className={buttonStyle} onClick={() => { setStatus('pending'); setRefresh(r => r + 1); }}>Check status</button>
       <button className="text-sm underline" onClick={() => { history.replaceState(null, '', '/register'); setShowResult(false); }}>Start another test</button>
@@ -97,7 +97,7 @@ export function TestRegistration() {
 
   return <form className="space-y-4 text-left" onSubmit={submit}>
     <div className="rounded-lg border border-[#D97757]/50 bg-[#FDFBF7] p-3 text-sm">
-      <strong>Internal test only.</strong> Use fictitious family details and an @example.com email. No money will be charged.
+      <strong>Internal test only.</strong> Use only fictitious family details and an @example.com email. Test details will be saved in the test database. No money will be charged.
     </div>
     <fieldset className="space-y-3">
       <legend className="font-serif text-2xl text-[#016278]">Parent or guardian details</legend>

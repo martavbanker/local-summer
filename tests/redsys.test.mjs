@@ -8,7 +8,7 @@ import { PRIVACY_VERSION, PRIVACY_URL, PRIVACY_SHA256 } from '../shared/privacy.
 import { sign, paymentFields, testConfig, verifyNotification, validateTestRegistration, AMOUNT, SIGNATURE_VERSION } from '../server/redsys.mjs';
 
 const secret = Buffer.alloc(24, 0x42).toString('base64');
-const config = { merchant: '999999999', terminal: '1', secret, origin: 'https://example.vercel.app', accessCode: 'a-test-code-at-least-16', redisUrl: 'https://example.upstash.io', redisToken: 'test-token' };
+const config = { merchant: '999999999', terminal: '1', secret, origin: 'https://example.vercel.app', accessCode: 'a-test-code-at-least-16', databaseUrl: 'postgresql://test:test@ep-fake.eu-central-1.aws.neon.tech/neondb?sslmode=require' };
 const order = '123456789012';
 function notification(overrides = {}) {
   const data = { Ds_Order: order, Ds_MerchantCode: config.merchant, Ds_Terminal: '001', Ds_Amount: AMOUNT, Ds_Currency: '978', Ds_TransactionType: '0', Ds_Response: '0000', ...overrides };
@@ -36,10 +36,12 @@ test('reject bad signatures, amount, terminal, merchant, currency and transactio
   for (const override of [{ Ds_Amount: '1' }, { Ds_Terminal: '2' }, { Ds_MerchantCode: '888888888' }, { Ds_Currency: '840' }, { Ds_TransactionType: '3' }]) assert.throws(() => verifyNotification(notification(override), config));
 });
 test('production and incomplete config are blocked', () => {
-  const env = { VERCEL_ENV: 'preview', REDSYS_TEST_ENABLED: 'true', REDSYS_MERCHANT_CODE: config.merchant, REDSYS_TERMINAL: config.terminal, REDSYS_SECRET_KEY: secret, REDSYS_APP_ORIGIN: config.origin, REDSYS_TEST_ACCESS_CODE: config.accessCode, UPSTASH_REDIS_REST_URL: config.redisUrl, UPSTASH_REDIS_REST_TOKEN: config.redisToken };
+  const env = { VERCEL_ENV: 'preview', REDSYS_TEST_ENABLED: 'true', REDSYS_MERCHANT_CODE: config.merchant, REDSYS_TERMINAL: config.terminal, REDSYS_SECRET_KEY: secret, REDSYS_APP_ORIGIN: config.origin, REDSYS_TEST_ACCESS_CODE: config.accessCode, DATABASE_URL: config.databaseUrl };
   assert.ok(testConfig(env));
-  const marketplace = { ...env, UPSTASH_REDIS_REST_URL: undefined, UPSTASH_REDIS_REST_TOKEN: undefined, KV_REST_API_URL: config.redisUrl, KV_REST_API_TOKEN: config.redisToken };
-  assert.equal(testConfig(marketplace).redisUrl, config.redisUrl); assert.equal(testConfig(marketplace).redisToken, config.redisToken);
+  assert.equal(testConfig(env).databaseUrl, config.databaseUrl);
+  assert.equal(testConfig({ ...env, DATABASE_URL: '' }), null);
+  assert.equal(testConfig({ ...env, DATABASE_URL: 'postgresql://u:p@other.invalid/db?sslmode=require' }), null);
+  assert.equal(testConfig({ ...env, DATABASE_URL: config.databaseUrl.replace('require', 'disable') }), null);
   assert.equal(testConfig({ ...env, VERCEL_ENV: 'production' }), null); assert.equal(testConfig({ ...env, REDSYS_SECRET_KEY: '' }), null);
 });
 test('published terms PDF matches the version and recorded checksum', () => {
@@ -52,9 +54,9 @@ test('privacy policy PDF matches the version and recorded checksum', () => {
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.equal(createHash('sha256').update(pdf).digest('hex'), PRIVACY_SHA256);
 });
-test('only test email, correct child ages, current terms and privacy acknowledgment; no contact data persisted', () => {
+test('only test email, correct child ages, current terms and privacy acknowledgment; normalized test contact data', () => {
   const sample = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', phone: '+1 202 555 0142', country: 'United States', adults: 2, children: 2, ages: [3, 5], accommodation: 'independent', referredBy: 'Example Family', comments: 'Test comment', acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION };
-  const record = validateTestRegistration(sample); assert.equal(record.email, undefined); assert.equal(record.firstName, undefined); assert.ok(record.termsAcceptedAt);
+  const record = validateTestRegistration(sample); assert.equal(record.email, sample.email); assert.equal(record.firstName, sample.firstName); assert.equal(record.phone, '+12025550142'); assert.ok(record.termsAcceptedAt);
   assert.equal(record.termsVersion, TERMS_VERSION); assert.equal(record.termsSha256, TERMS_SHA256); assert.equal(record.termsAcceptanceMode, 'test');
   assert.equal(record.privacyVersion, PRIVACY_VERSION); assert.equal(record.privacySha256, PRIVACY_SHA256); assert.equal(record.privacyAcknowledgmentMode, 'test'); assert.ok(record.privacyAcknowledgedAt);
   assert.throws(() => validateTestRegistration({ ...sample, email: 'real@domain.com' })); assert.throws(() => validateTestRegistration({ ...sample, ages: [3] })); assert.throws(() => validateTestRegistration({ ...sample, acceptedTerms: false }));
@@ -64,7 +66,7 @@ test('only test email, correct child ages, current terms and privacy acknowledgm
   assert.throws(() => validateTestRegistration({ ...sample, acknowledgedPrivacy: undefined }));
   assert.throws(() => validateTestRegistration({ ...sample, privacyVersion: undefined }));
   assert.throws(() => validateTestRegistration({ ...sample, privacyVersion: 'older-version' }));
-  for (const field of ['firstName', 'lastName', 'email', 'phone', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(Object.hasOwn(record, field), false);
+  for (const field of ['firstName', 'lastName', 'email', 'phone', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(Object.hasOwn(record, field), true);
   assert.throws(() => validateTestRegistration({ ...sample, phone: '5551234' }));
   assert.throws(() => validateTestRegistration({ ...sample, phone: '' }));
   assert.throws(() => validateTestRegistration({ ...sample, country: ' ' }));
@@ -75,24 +77,44 @@ test('only test email, correct child ages, current terms and privacy acknowledgm
 });
 
 test('API sandbox checks origin, test password and verified callback before status changes', async () => {
-  const { default: handler } = await import('../api/redsys.js');
-  const env = { VERCEL_ENV: 'preview', REDSYS_TEST_ENABLED: 'true', REDSYS_MERCHANT_CODE: config.merchant, REDSYS_TERMINAL: config.terminal, REDSYS_SECRET_KEY: secret, REDSYS_APP_ORIGIN: config.origin, REDSYS_TEST_ACCESS_CODE: config.accessCode, UPSTASH_REDIS_REST_URL: config.redisUrl, UPSTASH_REDIS_REST_TOKEN: config.redisToken };
+  const { createHandler } = await import('../api/redsys.js');
+  const { neonStore } = await import('../server/neon-store.mjs');
+  const env = { VERCEL_ENV: 'preview', REDSYS_TEST_ENABLED: 'true', REDSYS_MERCHANT_CODE: config.merchant, REDSYS_TERMINAL: config.terminal, REDSYS_SECRET_KEY: secret, REDSYS_APP_ORIGIN: config.origin, REDSYS_TEST_ACCESS_CODE: config.accessCode, DATABASE_URL: config.databaseUrl };
   const old = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
-  const oldFetch = globalThis.fetch;
   const records = new Map();
+  let failStorage = false;
   Object.assign(process.env, env);
-  globalThis.fetch = async (url, options) => {
-    assert.equal(url, config.redisUrl);
-    const [operation, ...args] = JSON.parse(options.body); let result;
-    if (operation === 'SET') { if (records.has(args[0])) result = null; else { records.set(args[0], args[1]); result = 'OK'; } }
-    else if (operation === 'GET') result = records.get(args[0]) || null;
-    else if (operation === 'EVAL') {
-      const [, , key, status, response, verifiedAt] = args;
-      if (!records.has(key)) result = 0;
-      else { const record = JSON.parse(records.get(key)); if (record.status !== 'approved') records.set(key, JSON.stringify({ ...record, status, response, verifiedAt })); result = 1; }
-    } else throw Error('Unexpected mocked command');
-    return Response.json({ result });
-  };
+  const handler = createHandler(async cfg => {
+    assert.equal(cfg.databaseUrl, config.databaseUrl);
+    return neonStore(async (sql, args) => {
+      if (failStorage) throw Error('mock database unavailable');
+      const [orderId] = args;
+      if (sql.startsWith('WITH family')) {
+        assert.match(sql, /INSERT INTO als.registrations/);
+        assert.match(sql, /INSERT INTO als.payment_attempts/);
+        assert.match(sql, /NOT registration_open AND family_capacity IS NULL/);
+        assert.equal(args.length, 20);
+        assert.equal(args[18], AMOUNT);
+        assert.equal(args[19], '978');
+        assert.equal(sql.includes('Example Family'), false);
+        if (records.has(orderId)) throw Object.assign(Error('collision'), { code: '23505', constraint: 'payment_attempts_pkey' });
+        const [, firstName, lastName, email, phone, country, adults, children, ages, accommodation, referredBy, comments,
+          termsVersion, termsSha256, termsAcceptedAt, privacyVersion, privacySha256, privacyAcknowledgedAt] = args;
+        records.set(orderId, { firstName, lastName, email, phone, country, adults, children, ages, accommodation, referredBy,
+          comments, termsVersion, termsSha256, termsAcceptedAt, privacyVersion, privacySha256, privacyAcknowledgedAt, status: 'pending' });
+        return [{ redsys_order: orderId }];
+      }
+      const record = records.get(orderId);
+      if (!record) return [];
+      if (sql.startsWith('SELECT')) return [{ status: record.status, response: record.response, verifiedAt: record.verifiedAt }];
+      assert.match(sql, /UPDATE als.payment_attempts/);
+      const [, status, response] = args;
+      if (record.status !== 'approved' && !(record.status === status && record.response === response)) {
+        Object.assign(record, { status, response, verifiedAt: new Date().toISOString() });
+      }
+      return [{ redsys_order: orderId }];
+    });
+  });
   async function invoke(action, body, origin = config.origin) {
     const output = { code: 200, body: undefined };
     const res = { setHeader() {}, status(code) { output.code = code; return this; }, json(value) { output.body = value; }, send(value) { output.body = value; } };
@@ -110,14 +132,20 @@ test('API sandbox checks origin, test password and verified callback before stat
     assert.equal((await invoke('start', { ...registration, phone: '' })).code, 400);
     assert.equal((await invoke('start', { ...registration, country: '' })).code, 400);
     assert.equal(records.size, 0);
+    failStorage = true;
+    assert.equal((await invoke('start', registration)).code, 503);
+    assert.equal(records.size, 0);
+    failStorage = false;
     const start = await invoke('start', registration); assert.equal(start.code, 200);
-    const stored = JSON.parse([...records.values()][0]);
-    for (const field of ['firstName', 'lastName', 'email', 'phone', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(Object.hasOwn(stored, field), false);
+    const stored = [...records.values()][0];
+    for (const field of ['firstName', 'lastName', 'email', 'country', 'accommodation', 'referredBy', 'comments']) assert.equal(stored[field], registration[field]);
+    assert.equal(stored.phone, '+12025550142');
+    assert.equal(stored.ages, '{5}');
     const params = JSON.parse(Buffer.from(start.body.fields.Ds_MerchantParameters, 'base64'));
     assert.equal(params.DS_MERCHANT_AMOUNT, AMOUNT);
     assert.equal(JSON.stringify(params).includes('Example Family'), false);
-    assert.equal(stored.termsVersion, TERMS_VERSION); assert.equal(stored.termsSha256, TERMS_SHA256); assert.ok(stored.termsAcceptedAt); assert.equal(stored.termsAcceptanceMode, 'test');
-    assert.equal(stored.privacyVersion, PRIVACY_VERSION); assert.equal(stored.privacySha256, PRIVACY_SHA256); assert.ok(stored.privacyAcknowledgedAt); assert.equal(stored.privacyAcknowledgmentMode, 'test');
+    assert.equal(stored.termsVersion, TERMS_VERSION); assert.equal(stored.termsSha256, TERMS_SHA256); assert.ok(stored.termsAcceptedAt);
+    assert.equal(stored.privacyVersion, PRIVACY_VERSION); assert.equal(stored.privacySha256, PRIVACY_SHA256); assert.ok(stored.privacyAcknowledgedAt);
     const { order: orderId, token } = start.body;
     assert.equal((await invoke('status', { order: orderId, token })).body.status, 'pending');
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId, Ds_Amount: '1' }))).code, 400);
@@ -128,8 +156,17 @@ test('API sandbox checks origin, test password and verified callback before stat
     assert.equal((await invoke('status', { order: orderId, token: '0'.repeat(64) })).code, 404);
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId, Ds_Response: '0190' }))).code, 200);
     assert.equal((await invoke('status', { order: orderId, token })).body.status, 'approved');
+    const declined = (await invoke('start', registration)).body;
+    assert.equal((await invoke('notify', notification({ Ds_Order: declined.order, Ds_Response: '0180' }))).code, 200);
+    assert.equal((await invoke('status', declined)).body.status, 'declined');
+    const cancelled = (await invoke('start', registration)).body;
+    assert.equal((await invoke('notify', notification({ Ds_Order: cancelled.order, Ds_Response: '9915' }))).code, 200);
+    assert.equal((await invoke('status', cancelled)).body.status, 'cancelled');
+    assert.equal((await invoke('status', { order: declined.order, token: cancelled.token })).code, 404);
+    assert.equal((await invoke('notify', notification())).code, 404);
+    assert.deepEqual(Object.keys((await invoke('status', declined)).body).sort(), ['response', 'status', 'verifiedAt']);
   } finally {
-    globalThis.fetch = oldFetch;
+
     for (const [k,v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 });
