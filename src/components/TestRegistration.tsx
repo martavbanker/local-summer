@@ -31,6 +31,8 @@ export function TestRegistration() {
   const [children, setChildren] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
   const returning = new URLSearchParams(location.search).get('payment') === 'return';
   const [showResult, setShowResult] = useState(returning);
   const [status, setStatus] = useState('pending');
@@ -143,6 +145,24 @@ export function TestRegistration() {
       <p className="text-xs text-[#5A5A40]">Test acceptance only. No real contract or registration is created.</p>
     </div>
     <label className="block text-sm">Test access code<input name="accessCode" className={inputStyle} type="password" autoComplete="off" required /></label>
+    <div className="space-y-2 border-t border-[#016278]/20 pt-3">
+      <button type="button" className="text-sm font-medium underline text-[#016278] disabled:opacity-50" disabled={syncBusy || busy}
+        onClick={async e => {
+          const form = e.currentTarget.form;
+          if (!form) return;
+          const accessCode = new FormData(form).get('accessCode');
+          if (!accessCode) { setSyncMessage('Enter the test access code first.'); return; }
+          setSyncBusy(true); setSyncMessage('');
+          try {
+            const result = await call('sync-sheet', { accessCode });
+            setSyncMessage('Test spreadsheet synced: ' + result.count + ' verified family registration(s).');
+          } catch (err) {
+            setSyncMessage(err instanceof Error ? err.message : 'Test spreadsheet sync unavailable.');
+          } finally { setSyncBusy(false); }
+        }}>{syncBusy ? 'Syncing test spreadsheet…' : 'Sync test spreadsheet'}</button>
+      {syncMessage && <p className="text-xs" role="status">{syncMessage}</p>}
+      <p className="text-xs text-[#5A5A40]">Internal test only. Syncs verified payments, without starting a new checkout.</p>
+    </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <button className={`${buttonStyle} w-full`} disabled={busy} type="submit">{busy ? 'Opening test checkout…' : 'Pay €2,000 (test)'}</button>
   </form>;

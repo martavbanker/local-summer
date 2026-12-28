@@ -1,5 +1,6 @@
 import { testConfig, safeEqual, newOrder, testStatusToken, paymentFields, verifyNotification, validateTestRegistration, TEST_GATEWAY } from '../server/redsys.mjs';
 import { openNeonStore } from '../server/neon-store.mjs';
+import { scheduleTestSheet, syncTestSheet, syncStage } from '../server/sheets-sync.mjs';
 
 function bodyObject(req) {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
@@ -9,7 +10,7 @@ function bodyObject(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-export function createHandler(openStore = openNeonStore) {
+export function createHandler(openStore = openNeonStore, syncSheet = syncTestSheet, scheduleSheet = scheduleTestSheet) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -26,12 +27,20 @@ export function createHandler(openStore = openNeonStore) {
       try {
         const store = await openStore(config);
         if (!await store.apply(notice)) return res.status(404).send('Unknown order');
+        if (notice.status === 'approved') {
+          try { await scheduleSheet(config); } catch { /* Payment has already been verified and saved. */ }
+        }
         return res.status(200).send('OK');
       } catch { return res.status(503).send('Temporary storage failure'); }
     }
     if (req.headers.origin !== config.origin) return res.status(403).json({ error: 'Invalid origin.' });
     let body;
     try { body = bodyObject(req); } catch { return res.status(400).json({ error: 'Invalid request.' }); }
+    if (action === 'sync-sheet') {
+      if (!safeEqual(body?.accessCode, config.accessCode)) return res.status(403).json({ error: 'Incorrect test access code.' });
+      try { return res.status(200).json(await syncSheet(config)); }
+      catch (error) { return res.status(503).json({ error: 'Test spreadsheet sync unavailable (' + syncStage(error) + ').' }); }
+    }
     if (action === 'start') {
       if (!safeEqual(body.accessCode, config.accessCode)) return res.status(403).json({ error: 'Incorrect test access code.' });
       let registration;

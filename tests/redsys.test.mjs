@@ -84,6 +84,8 @@ test('API sandbox checks origin, test password and verified callback before stat
   const records = new Map();
   let failStorage = false;
   Object.assign(process.env, env);
+  let manualSyncs = 0;
+  let scheduledSyncs = 0;
   const handler = createHandler(async cfg => {
     assert.equal(cfg.databaseUrl, config.databaseUrl);
     return neonStore(async (sql, args) => {
@@ -114,7 +116,7 @@ test('API sandbox checks origin, test password and verified callback before stat
       }
       return [{ redsys_order: orderId }];
     });
-  });
+  }, async () => { manualSyncs++; return { count: 0 }; }, async () => { scheduledSyncs++; throw Error('mock sync outage'); });
   async function invoke(action, body, origin = config.origin) {
     const output = { code: 200, body: undefined };
     const res = { setHeader() {}, status(code) { output.code = code; return this; }, json(value) { output.body = value; }, send(value) { output.body = value; } };
@@ -123,6 +125,11 @@ test('API sandbox checks origin, test password and verified callback before stat
   }
   try {
     const registration = { firstName: 'Test', lastName: 'Family', email: 'test@example.com', phone: '+1 202 555 0142', country: 'United States', adults: 2, children: 1, ages: [5], accommodation: 'independent', referredBy: 'Example Family', comments: 'Test only', acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION, accessCode: config.accessCode };
+    assert.equal((await invoke('sync-sheet', { accessCode: config.accessCode }, 'https://other.invalid')).code, 403);
+    assert.equal((await invoke('sync-sheet', { accessCode: 'wrong' })).code, 403);
+    assert.equal(manualSyncs, 0);
+    assert.deepEqual((await invoke('sync-sheet', { accessCode: config.accessCode })).body, { count: 0 });
+    assert.equal(manualSyncs, 1);
     assert.equal((await invoke('start', registration, 'https://other.invalid')).code, 403);
     assert.equal((await invoke('start', { ...registration, accessCode: 'wrong' })).code, 403);
     assert.equal((await invoke('start', { ...registration, acceptedTerms: false })).code, 400);
@@ -152,6 +159,7 @@ test('API sandbox checks origin, test password and verified callback before stat
     assert.equal((await invoke('status', { order: orderId, token })).body.status, 'pending');
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId }))).code, 200);
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId }))).code, 200);
+    assert.equal(scheduledSyncs, 2);
     assert.equal((await invoke('status', { order: orderId, token })).body.status, 'approved');
     assert.equal((await invoke('status', { order: orderId, token: '0'.repeat(64) })).code, 404);
     assert.equal((await invoke('notify', notification({ Ds_Order: orderId, Ds_Response: '0190' }))).code, 200);
