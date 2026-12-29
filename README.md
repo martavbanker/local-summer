@@ -13,7 +13,7 @@ The test flow is intentionally unavailable on production, even if a test flag is
 ### Configure a test preview
 
 1. Create a separate test branch and Vercel Preview deployment, leaving the current production deployment unchanged. Use a stable HTTPS preview hostname (without a trailing slash). It must be reachable by Redsys's notification server; if Vercel Deployment Protection blocks requests, configure an isolated publicly reachable preview or a supported narrow callback exception. Do not expose a Vercel bypass secret in the payment form. The test form is gated by a separate private access code and accepts only example.com emails. Do not use any real family details.
-2. Connect a dedicated Neon PostgreSQL project in Frankfurt to Vercel Preview only, with sensitive credentials and automatic deployment branching off. In its SQL Editor, run `server/db/001-registration.sql` once on the new empty database. The sandbox stores only fictitious registration details, document acknowledgments and test payment attempts. The former Upstash-only test orders are not migrated and will expire under their original retention policy. No actual family data or payment card details should be entered. No email is sent in the sandbox.
+2. Connect a dedicated Neon PostgreSQL project in Frankfurt to Vercel Preview only, with sensitive credentials and automatic deployment branching off. In its SQL Editor, run `server/db/001-registration.sql` once on the new empty database. The sandbox stores only fictitious registration details, document acknowledgments and test payment attempts. The former Upstash-only test orders are not migrated and will expire under their original retention policy. No actual family data or payment card details should be entered. Optional sandbox emails are sent only to the configured business test inbox.
 3. Set the following environment variables in the Vercel project for Preview only (not Production), then redeploy:
 
 | Variable | Value |
@@ -55,7 +55,7 @@ FROM als.confirmed_family_tracker ORDER BY paid_at DESC;
 Only approved test orders should appear in the confirmed view (including later reconciled refunds). Local automated tests mock the SQL transport; a real Vercel Preview/Neon test is required to verify the driver, schema and actual callback delivery.
 
 
-The private `als.confirmed_family_tracker` view is the proposed source for a restricted Google Sheets tracker for Marta and Pilar: it includes verified paid registrations and reconciled refunds, and flags unexpected multiple successful payments. A spreadsheet is a read-only copy of payment data, not the source of truth. Keep manually managed camp and accommodation booking statuses separately keyed by `registration_id`, so future sync does not overwrite them. The Preview-only spreadsheet connection is described below. No email sending is configured yet. Future work: create environment-specific least-privilege production database roles and production adapter; implement transactional capacity/idempotency and refund reconciliation; configure a durable scheduled production spreadsheet reconciliation; add transactional emails; confirm data handling/retention, test backup restoration and approve production launch. Do not enable payments until all of these are tested.
+The private `als.confirmed_family_tracker` view is the proposed source for a restricted Google Sheets tracker for Marta and Pilar: it includes verified paid registrations and reconciled refunds, and flags unexpected multiple successful payments. A spreadsheet is a read-only copy of payment data, not the source of truth. Keep manually managed camp and accommodation booking statuses separately keyed by `registration_id`, so future sync does not overwrite them. The Preview-only spreadsheet connection is described below. The Preview-only transactional email integration is described below. Future work: create environment-specific least-privilege production database roles and production adapter; implement transactional capacity/idempotency and refund reconciliation; configure a durable scheduled production spreadsheet reconciliation; add transactional emails; confirm data handling/retention, test backup restoration and approve production launch. Do not enable payments until all of these are tested.
 
 ### Google Sheets tracker (Preview only)
 
@@ -76,3 +76,46 @@ Use a separate private spreadsheet named A Local Summer – Family Registrations
 Vercel OIDC supplies a temporary subject token; Google STS and IAM Credentials supply a short-lived access token scoped to Sheets. No token, family record, or raw provider error is logged. The read-only Neon source is `als.confirmed_family_tracker`, joined to payment references and registration date. Only fictitious example.com contacts are exported; optional free-text registration comments stay in Neon. Payment and refund amounts are numeric EUR. Use RAW input to avoid interpreting family details as formulas. The first manual sync creates all headers even if there are no verified payments. Later syncs update A:Q by registration ID and never write manual R:U cells. Do not rename/reorder headers, edit registration IDs, delete rows, or sort partial ranges; use filter views for sorting. Keep the spreadsheet under 900 records until a larger batching strategy is implemented. If a previously exported record disappears from the database, reconciliation stops for operator review rather than silently deleting a manually annotated row.
 
 Test: after deployment, open the stable Preview registration page, enter the test access code and click Sync test spreadsheet without paying. Verify the headers and expected zero approved rows if no test payment has been authorized in Neon. After a successful signed Redsys notification, the backend schedules a best-effort background reconciliation; payment verification is never contingent on the Sheets API. Repeat the manual sync to recover from temporary failure or a concurrent sync. Check that the same ID appears only once and a manual note survives repeated sync. Declined, cancelled and pending orders never appear in the confirmed view. Check Vercel logs for safe stage labels if auth or sync fails. Tests mock Google and Neon; a real Vercel/Google exchange must be verified. No automatic retry schedule runs in Preview; production must use separate restricted credentials and a durable scheduled retry/reconciliation before launch. The Google Sheet is not a payment ledger or a backup.
+
+
+### MailerSend transactional email (Preview only)
+
+Use a domain-scoped token on the verified temporary MailerSend test domain with
+only Email permission. Keep the token secret; add these variables only to
+Vercel Preview for the test branch. Delete any unneeded general Preview copies.
+
+| Variable | Value |
+| --- | --- |
+| `MAILERSEND_API_KEY` | Test domain API token (sensitive) |
+| `MAILERSEND_TEST_FROM` | hello@ followed by the exact verified test domain ending in mlsender.net |
+| `MAILERSEND_TEST_RECIPIENT` | info@alocalsummer.com |
+
+Apply `server/db/003-email-outbox.sql` once to the isolated Neon test database.
+It adds an email delivery ledger; it sends no mail. The API only accepts the
+test sender domain and fixed business recipient, uses no customer email or
+family details in messages, and labels all messages TEST. The test form's
+**Send demo emails** action sends two examples once (family confirmation and
+internal notice) without payment or creating any registration. Enter the test
+access code and click this button after deploying. A subsequent click does not
+resend accepted demo messages. **Sync verified payment emails** processes up
+to two outstanding email jobs per click; only verified paid family records
+are eligible. Signed payment approval also schedules the same reconciliation.
+Duplicate callbacks and concurrent attempts cannot claim the same job twice.
+
+An accepted job records MailerSend's message ID, not proof of inbox delivery.
+Explicit provider rejections can be retried after correcting the cause and
+waiting one minute. Ambiguous responses, network failures, or interrupted
+sending jobs require manual review in MailerSend before any resend to avoid
+duplicates. Do not reset jobs blindly. Inspect the ledger using:
+
+```sql
+SELECT job_key, kind, status, attempts, failure_stage, last_attempt_at
+FROM als.test_email_outbox ORDER BY job_key;
+```
+
+No automatic retries are scheduled in Preview. For production, verify the real
+sending domain without disrupting existing DNS, approve the sender account,
+use separate credentials and production outbox, create the email jobs durably
+with verified payments, implement scheduled reconciliation and delivery checks,
+and obtain approval for the final customer-facing email copy. Do not enable
+live payments solely because demo email delivery works.

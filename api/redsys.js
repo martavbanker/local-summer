@@ -1,5 +1,6 @@
 import { testConfig, safeEqual, newOrder, testStatusToken, paymentFields, verifyNotification, validateTestRegistration, TEST_GATEWAY } from '../server/redsys.mjs';
 import { openNeonStore } from '../server/neon-store.mjs';
+import { scheduleTestEmails, syncTestEmails } from '../server/email-sync.mjs';
 import { scheduleTestSheet, syncTestSheet, syncStage } from '../server/sheets-sync.mjs';
 
 function bodyObject(req) {
@@ -10,7 +11,7 @@ function bodyObject(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-export function createHandler(openStore = openNeonStore, syncSheet = syncTestSheet, scheduleSheet = scheduleTestSheet) {
+export function createHandler(openStore = openNeonStore, syncSheet = syncTestSheet, scheduleSheet = scheduleTestSheet, syncEmails = syncTestEmails, scheduleEmails = scheduleTestEmails) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -29,6 +30,7 @@ export function createHandler(openStore = openNeonStore, syncSheet = syncTestShe
         if (!await store.apply(notice)) return res.status(404).send('Unknown order');
         if (notice.status === 'approved') {
           try { await scheduleSheet(config); } catch { /* Payment has already been verified and saved. */ }
+          try { await scheduleEmails(config, notice.order); } catch { /* Email failure never invalidates a verified payment. */ }
         }
         return res.status(200).send('OK');
       } catch { return res.status(503).send('Temporary storage failure'); }
@@ -40,6 +42,11 @@ export function createHandler(openStore = openNeonStore, syncSheet = syncTestShe
       if (!safeEqual(body?.accessCode, config.accessCode)) return res.status(403).json({ error: 'Incorrect test access code.' });
       try { return res.status(200).json(await syncSheet(config)); }
       catch (error) { return res.status(503).json({ error: 'Test spreadsheet sync unavailable (' + syncStage(error) + ').' }); }
+    }
+    if (action === 'send-demo-emails' || action === 'sync-emails') {
+      if (!safeEqual(body?.accessCode, config.accessCode)) return res.status(403).json({ error: 'Incorrect test access code.' });
+      try { return res.status(200).json(await syncEmails(config, { demo: action === 'send-demo-emails' })); }
+      catch { return res.status(503).json({ error: 'Test email service unavailable. Check the email configuration and outbox migration.' }); }
     }
     if (action === 'start') {
       if (!safeEqual(body.accessCode, config.accessCode)) return res.status(403).json({ error: 'Incorrect test access code.' });

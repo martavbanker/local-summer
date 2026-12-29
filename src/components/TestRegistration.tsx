@@ -33,6 +33,22 @@ export function TestRegistration() {
   const [error, setError] = useState('');
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMessage, setEmailMessage] = useState('');
+  async function processEmails(form: HTMLFormElement | null, demo: boolean) {
+    if (!form || emailBusy) return;
+    const accessCode = new FormData(form).get('accessCode');
+    if (!accessCode) { setEmailMessage('Enter the test access code first.'); return; }
+    setEmailBusy(true); setEmailMessage('');
+    try {
+      const result = await call(demo ? 'send-demo-emails' : 'sync-emails', { accessCode });
+      setEmailMessage('Accepted by MailerSend: ' + result.accepted + '. Pending: ' + result.pending +
+        '. Retryable: ' + result.retryable + '. In progress or needs review: ' + (result.sending + result.review) +
+        '. Check the business inbox for delivery.');
+    } catch (err) {
+      setEmailMessage(err instanceof Error ? err.message : 'Test email service unavailable.');
+    } finally { setEmailBusy(false); }
+  }
   const returning = new URLSearchParams(location.search).get('payment') === 'return';
   const [showResult, setShowResult] = useState(returning);
   const [status, setStatus] = useState('pending');
@@ -162,6 +178,17 @@ export function TestRegistration() {
         }}>{syncBusy ? 'Syncing test spreadsheet…' : 'Sync test spreadsheet'}</button>
       {syncMessage && <p className="text-xs" role="status">{syncMessage}</p>}
       <p className="text-xs text-[#5A5A40]">Internal test only. Syncs verified payments, without starting a new checkout.</p>
+    </div>
+    <div className="space-y-2 border-t border-[#016278]/20 pt-3">
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="text-sm font-medium underline text-[#016278] disabled:opacity-50" disabled={emailBusy || busy}
+          onClick={e => void processEmails(e.currentTarget.form, true)}>Send demo emails</button>
+        <button type="button" className="text-sm font-medium underline text-[#016278] disabled:opacity-50" disabled={emailBusy || busy}
+          onClick={e => void processEmails(e.currentTarget.form, false)}>Sync verified payment emails</button>
+      </div>
+      {emailBusy && <p className="text-xs" role="status">Processing test emails…</p>}
+      {emailMessage && <p className="text-xs" role="status">{emailMessage}</p>}
+      <p className="text-xs text-[#5A5A40]">Internal test only. Demo sends two sample emails once; sync processes only verified test payments. Both go to the business inbox.</p>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <button className={`${buttonStyle} w-full`} disabled={busy} type="submit">{busy ? 'Opening test checkout…' : 'Pay €2,000 (test)'}</button>
