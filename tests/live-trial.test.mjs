@@ -51,7 +51,7 @@ const email={key:'mock',from:'info@alocalsummer.com',recipient:'info@alocalsumme
 test('trial outputs only labeled EUR 1, no family registration or external recipient',()=>{
   assert.equal(trialSheetRows(row)[1][2],1);
   assert.throws(()=>trialSheetRows({...row,status:'pending'}));
-  for(const kind of ['internal','family']){const payload=trialEmailPayload(email,row,kind);assert.deepEqual(payload.to,[{email:email.recipient}]);assert.match(payload.subject,/LIVE TRIAL/);assert.match(payload.text,/No family registration/);assert.ok(!payload.text.includes('€2,000'));}
+  for(const kind of ['internal','family']){const payload=trialEmailPayload(email,row,kind);assert.deepEqual(payload.to,[{email:email.recipient}]);assert.match(payload.subject,/LIVE TRIAL/);assert.match(payload.text,/No family registration/);assert.ok(!payload.text.includes('€2,000'));if(kind==='family')assert.match(payload.text,/Hi Sample,/);}
 });
 test('trial reconciliation uses dedicated sheet, sends only once and skips unapproved trial',async()=>{
   const jobs=new Map([['family','pending'],['internal','pending']]);let synced=false,sent=0,writes=0,approved=false;

@@ -1,4 +1,4 @@
-import { sendEmailPayload } from './email-sync.mjs';
+import { campBookingNextSteps, sendEmailPayload } from './email-sync.mjs';
 const BUSINESS = 'info@alocalsummer.com';
 export function productionEmailConfig(env = process.env) {
   if (env.VERCEL_ENV !== 'production') return null;
@@ -6,18 +6,20 @@ export function productionEmailConfig(env = process.env) {
   if (!key || /\s/.test(key) || from !== BUSINESS || recipient !== BUSINESS) return null;
   return { key, from, recipient };
 }
-export function productionEmailPayload(config, job) {
+export function productionEmailPayload(config, job, now = new Date()) {
   if (!['family', 'internal'].includes(job.kind) || !/^\d{12}$/.test(job.redsys_order || '') ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.email || '') || job.email.length > 120 ||
       config.from !== BUSINESS || config.recipient !== BUSINESS) throw Error('Invalid production job');
   const family = job.kind === 'family';
+  const firstName = typeof job.first_name === 'string' ? job.first_name.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 80) : '';
   const lines = family ? [
-    'Dear family,', '',
+    firstName ? `Hi ${firstName},` : 'Dear family,', '',
     'Welcome to A Local Summer! We are so excited to spend next summer with you in Mallorca.', '',
     'Your community fee payment of €2,000 per family has been confirmed.',
     'Program: June 20 – July 17, 2027', 'Payment reference: ' + job.redsys_order, '',
-    'The community fee covers the community events throughout the program. Camp and accommodation are booked and paid for separately.',
-    'We will be in touch with more information about next steps, camp and accommodation.', '',
+    'The community fee covers one community event per week throughout the program. Camp and accommodation are booked and paid for separately.',
+    'What’s next?', '',
+    campBookingNextSteps(now), '',
     'If you have any questions, just reply to this email.', '', 'See you in Mallorca!', 'Marta & Pilar', 'A Local Summer',
   ] : [
     'Hi Marta and Pilar,', '', 'A family registration has a verified community fee payment.',
@@ -30,7 +32,7 @@ export function productionEmailPayload(config, job) {
     text: lines.join('\n') };
 }
 
-const ELIGIBLE = `SELECT c.registration_id, c.redsys_order, f.email
+const ELIGIBLE = `SELECT c.registration_id, c.redsys_order, f.email, f.first_name
 FROM als.production_checkouts c
 JOIN als.registrations f ON f.id = c.registration_id
 JOIN als.payment_attempts p ON p.redsys_order = c.redsys_order AND p.registration_id = c.registration_id
@@ -57,7 +59,7 @@ export async function reconcileProductionEmails(config, query, { order = null } 
       last_attempt_at = now(), failure_stage = NULL
       FROM (${ELIGIBLE}) e WHERE j.registration_id = $1::uuid AND j.kind = $2 AND ${READY}
       AND e.registration_id = j.registration_id AND e.redsys_order = j.redsys_order
-      RETURNING j.kind, j.redsys_order, e.email, j.attempts`, [key.registration_id, key.kind]);
+      RETURNING j.kind, j.redsys_order, e.email, e.first_name, j.attempts`, [key.registration_id, key.kind]);
     if (!job) continue;
     let result;
     try { result = await sendEmailPayload(config, productionEmailPayload(config, job), fetcher); }
