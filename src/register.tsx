@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { TestRegistration, useTestCheckoutAvailable, hasProductionCheckout } from './components/TestRegistration';
 import './index.css';
+import { LiveTrial } from './components/LiveTrial';
 
 const waitlistUrl = '/#waitlist';
 const buttonStyle = 'inline-flex min-h-12 w-full items-center justify-center justify-self-center rounded-full border px-6 py-3 text-xs font-bold uppercase tracking-widest transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#016278] md:w-auto';
@@ -79,6 +80,6 @@ function RegistrationPage() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RegistrationPage />
+    {location.origin === 'https://alocalsummer.com' && new URLSearchParams(location.search).get('trial') === '1' ? <LiveTrial /> : <RegistrationPage />}
   </StrictMode>,
 );

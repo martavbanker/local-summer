@@ -53,9 +53,9 @@ Expected: `mallorca-2027`, `false`, `30`; environment `production`. Capacity enf
 
 ### Production checkout database and API (launch locked)
 
-After `004-production-setup.sql` has been verified, apply `005-production-checkout.sql` on `local-summer-registrations-prod` only. It adds a production checkout ledger, atomic reservation function, and an approval function that creates durable, unique family/internal email jobs in the same transaction. It refuses to install on a test or nonempty database or while registration is open. No payment or email is triggered by the migration. The existing Preview email token has been revoked to free up the MailerSend Free plan's single token slot. The separate Production-only variables `MAILERSEND_API_KEY`, `MAILERSEND_PROD_FROM`, `MAILERSEND_PROD_RECIPIENT` are configured; both sender and internal recipient are `info@alocalsummer.com`. No production code currently uses these values.
+After `004-production-setup.sql` has been verified, apply `005-production-checkout.sql` on `local-summer-registrations-prod` only. It adds a production checkout ledger, atomic reservation function, and an approval function that creates durable, unique family/internal email jobs in the same transaction. It refuses to install on a test or nonempty database or while registration is open. No payment or email is triggered by the migration. The existing Preview email token has been revoked to free up the MailerSend Free plan's single token slot. The separate Production-only variables `MAILERSEND_API_KEY`, `MAILERSEND_PROD_FROM`, `MAILERSEND_PROD_RECIPIENT` are configured; both sender and internal recipient are `info@alocalsummer.com`. The production reconciliation module uses these values only in Production.
 
-The reservation function serializes on the program settings row, stores only a hashed checkout capability, and rejects duplicate email or phone and reservations beyond the configured capacity. Until a bank-reconciled release procedure is implemented, all created registrations, even declined or incomplete, count toward capacity. Replayed capabilities return the original order, not a second authorization. Production must not serve another payment form for an existing reservation. The verified-payment function must only be invoked after signature/amount/currency/merchant/terminal validation by server code; it never reverses an approved payment and seeds at most two email jobs per family. The separate `/api/redsys-production` endpoint uses these functions. The default `PRODUCTION_CHECKOUT_READY = false` in `server/redsys-production.mjs` blocks checkout even if the Vercel flag and database setting are accidentally turned on. A valid signed bank notification and capability-bound status lookup remain available independently of the flag; neither can create a checkout. The browser stores only an opaque random capability in session storage before starting a checkout. No production email or Sheet processing has been connected yet. Local Node tests do not execute PostgreSQL; validate the migration and concurrent reservation behavior against PostgreSQL before launch (use an isolated disposable database, not production). Remaining work includes checkout/API/UI, anti-abuse controls, bank reconciliation and safe slot release, production Sheets/email processing and retries, controlled payment testing, least-privilege database access, and operational/legal review.
+The reservation function serializes on the program settings row, stores only a hashed checkout capability, and rejects duplicate email or phone and reservations beyond the configured capacity. Until a bank-reconciled release procedure is implemented, all created registrations, even declined or incomplete, count toward capacity. Replayed capabilities return the original order, not a second authorization. Production must not serve another payment form for an existing reservation. The verified-payment function must only be invoked after signature/amount/currency/merchant/terminal validation by server code; it never reverses an approved payment and seeds at most two email jobs per family. The separate `/api/redsys-production` endpoint uses these functions. The default `PRODUCTION_CHECKOUT_READY = false` in `server/redsys-production.mjs` blocks checkout even if the Vercel flag and database setting are accidentally turned on. A valid signed bank notification and capability-bound status lookup remain available independently of the flag; neither can create a checkout. The browser stores only an opaque random capability in session storage before starting a checkout. Production email and Sheet processing are connected, tested with mocked transports, and still need verification on a production deployment. Local Node tests do not execute PostgreSQL; validate the migration and concurrent reservation behavior against PostgreSQL before launch (use an isolated disposable database, not production). Remaining work includes checkout/API/UI, anti-abuse controls, bank reconciliation and safe slot release, production Sheets/email processing and retries, controlled payment testing, least-privilege database access, and operational/legal review.
 
 After installing, verify with read-only checks:
 
@@ -148,3 +148,49 @@ use separate credentials and production outbox, create the email jobs durably
 with verified payments, implement scheduled reconciliation and delivery checks,
 and obtain approval for the final customer-facing email copy. Do not enable
 live payments solely because demo email delivery works.
+
+
+### Production reconciliation (no checkout required)
+
+Production Sheets uses the verified, dedicated `als-registrations-prod` Google service account and production workload identity pool, with the restricted 2027 spreadsheet ID in `GOOGLE_SHEETS_ID`. It requires the production database marker before accessing Google and only selects confirmed registrations tied to production checkout records. Sheets updates use RAW values, preserve manual columns, and avoid re-writing unchanged rows. The production email worker uses only verified, fully paid production records, the approved sender `info@alocalsummer.com`, and sends the family confirmation to the recorded family email and a minimal internal notice to `MAILERSEND_PROD_RECIPIENT`. Job rows are generated in the same DB transaction as verified approval, and claimed atomically. Known provider rejections are retried up to five times; ambiguous or interrupted sends need manual review. A provider acceptance is not a delivery receipt. Review final customer-facing email copy before launch. The revoked Preview test token cannot send mail and must not be replaced with the production token in Preview.
+
+Set a strong random `CRON_SECRET` in Vercel **Production only**, Sensitive, at least 32 characters. On macOS, `openssl rand -hex 32 | pbcopy` copies a random secret without displaying it; paste directly into Vercel, not chat or Git. `vercel.json` triggers authenticated `/api/production-reconcile` every 15 minutes on Production. It reconciles even with checkout disabled, so the first successful scheduled run can initialize the blank production Sheet. Verified callbacks also schedule best-effort reconciliation; processing failures never roll back a payment. Cron responses contain aggregate counts only. Check Vercel execution logs and the private sheet; no customer details should be logged. Inspect unresolved email jobs in Neon via the status, attempts, failure_stage and order columns of `als.production_email_outbox`; never blindly reset a sending/review job. No scheduled production execution will be verified until deployed with the secret configured. Cron Jobs are a legacy Vercel feature; migrate to Schedules if required by Vercel later.
+
+### Controlled €1 production trial
+
+Do not open normal registration. Keep `PRODUCTION_CHECKOUT_READY = false`,
+`REDSYS_PROD_ENABLED=false` and `als.program_settings.registration_open=false`.
+Before deployment, apply `server/db/006-live-trial.sql` to the closed **production**
+Neon database only and add a blank `Live trial` tab in the restricted production
+spreadsheet. Leave the existing `Registrations` tab intact. Add these sensitive
+Production-only variables (no Preview values):
+
+| Variable | Value |
+| --- | --- |
+| `REDSYS_TRIAL_ACCESS_CODE` | Separate 64-character random hex secret (`openssl rand -hex 32` piped to `pbcopy`) |
+| `REDSYS_TRIAL_ENABLED` | `false` until production deployment, bank/amount confirmation and owner authorization; then `true` for the private trial only |
+
+With the owner’s approval, deploy the closed application to the canonical production
+origin. Verify the public registration remains closed and cron initializes the
+production sheet. Confirm CaixaBank supports the €1 real charge and check refund
+procedure/fees. Enable the trial only when ready and redeploy. Visit
+`https://alocalsummer.com/register?trial=1` in the same browser tab throughout.
+The access code, explicit consent and one-record database limit prevent a second
+trial checkout. The amount is fixed at 100 EUR cents on the server. Pay personally
+on the real Redsys page. Do not retry or clear the trial record after an uncertain
+result: first reconcile the original order in the merchant portal. The browser
+stores only a random status capability, not card details or the private code.
+
+After returning, click Check trial status. Confirm `approved`, one row in the
+`Live trial` tab, and two explicitly labeled trial emails delivered to the business
+inbox. Background processing and cron retry known failures. No trial family record
+or capacity slot is created. Disable `REDSYS_TRIAL_ENABLED` and redeploy; the
+signed callback and status remain available in case of delayed responses. If a
+refund is desired, perform it manually through the merchant portal against the
+original €1 transaction and retain the reference; this trial ledger reports the
+verified original payment rather than refund status.
+
+This tests the real gateway, database connection, Google service account and
+MailerSend sender, not the complete €2,000 registration/reservation workflow.
+Local tests simulate integrations; successful production payment, database SQL
+integration/concurrency checks and delivery verification remain outstanding.

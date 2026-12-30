@@ -50,6 +50,10 @@ export function emailPayload(config, kind, order = null) {
 // accepted the message even if our connection timed out).
 export async function sendTestEmail(config, job, fetcher = fetch) {
   const payload = emailPayload(config, job.kind, job.redsys_order);
+  return sendEmailPayload(config, payload, fetcher);
+}
+
+export async function sendEmailPayload(config, payload, fetcher = fetch) {
   try {
     const response = await fetcher(ENDPOINT, {
       method: 'POST', headers: { Authorization: 'Bearer ' + config.key, 'Content-Type': 'application/json' },

@@ -27,6 +27,15 @@ export function sheetsConfig(env = process.env) {
   return { audience, serviceAccount, spreadsheetId };
 }
 
+export function productionSheetsConfig(env = process.env) {
+  if (env.VERCEL_ENV !== 'production') return null;
+  const { GCP_AUDIENCE: audience, GCP_SERVICE_ACCOUNT_EMAIL: serviceAccount, GOOGLE_SHEETS_ID: spreadsheetId } = env;
+  if (audience !== 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-prod/providers/vercel' ||
+    serviceAccount !== 'als-registrations-prod@a-local-summer-registrations.iam.gserviceaccount.com' ||
+    !/^[A-Za-z0-9_-]{20,150}$/.test(spreadsheetId || '')) return null;
+  return { audience, serviceAccount, spreadsheetId, mode: 'production' };
+}
+
 async function request(fetcher, url, init, stage) {
   try {
     const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(8000), cache: 'no-store', redirect: 'error' });
@@ -68,22 +77,23 @@ export async function sheetToken(config, getOidc, fetcher = fetch) {
 function printableDate(value) {
   return value == null ? '' : new Date(value).toISOString();
 }
-function toCells(row) {
+function toCells(row, mode) {
   const values = [
     row.registration_id, row.first_name, row.last_name, row.email, row.phone, row.country,
     Number(row.adults), Number(row.children), row.child_ages || '', row.accommodation_preference,
     row.referred_by, printableDate(row.created_at), printableDate(row.paid_at), row.payment_references,
     Number(row.paid_cents) / 100, Number(row.refunded_cents) / 100, row.payment_status,
   ];
-  if (!UUID.test(row.registration_id || '') || !/^[^\s@]+@example\.com$/i.test(row.email || '') ||
-    values.some(value => typeof value !== 'string' && !Number.isFinite(value))) throw new SyncError('invalid-test-record');
+  if (!UUID.test(row.registration_id || '') || !(mode === 'production' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/ : /^[^\s@]+@example\.com$/i).test(row.email || '') ||
+    values.some(value => typeof value !== 'string' && !Number.isFinite(value))) throw new SyncError(mode === 'production' ? 'invalid-production-record' : 'invalid-test-record');
   return values;
 }
 
 // Calculate an idempotent update for managed columns only. Manual columns R:U
 // are written only as header labels on an empty spreadsheet. Never append using
 // Sheets' auto-append API, overwrite an unknown ID or silently delete a family.
-export function planSheetUpdate(existing, registrations) {
+export function planSheetUpdate(existing, registrations, mode = 'test') {
+  if (mode !== 'test' && mode !== 'production') throw new SyncError('invalid-mode');
   if (!Array.isArray(existing) || existing.length > MAX_ROWS + 1 || registrations.length > MAX_ROWS) throw new SyncError('sheet-size');
   const header = existing[0] || [];
   const blank = existing.every(row => row.every(value => value === '' || value == null));
@@ -100,13 +110,15 @@ export function planSheetUpdate(existing, registrations) {
   let next = Math.max(2, existing.length + 1);
   const seen = new Set();
   for (const reg of registrations) {
-    const cells = toCells(reg);
+    const cells = toCells(reg, mode);
     const id = cells[0];
     if (seen.has(id)) throw new SyncError('duplicate-record');
     seen.add(id);
     const row = rowNumbers.get(id) || next++;
     if (row > MAX_ROWS + 1) throw new SyncError('sheet-size');
-    data.push({ range: TAB + '!A' + row + ':Q' + row, values: [cells] });
+    if (mode !== 'production' || !rowNumbers.has(id) || cells.some((value, i) => value !== (existing[row - 1]?.[i] ?? ''))) {
+      data.push({ range: TAB + '!A' + row + ':Q' + row, values: [cells] });
+    }
   }
   // An existing row that vanished from the verified view needs operator review
   // (e.g. intentional test-data deletion); never leave an apparently fresh copy.
@@ -125,19 +137,24 @@ JOIN als.program_settings s ON s.program = f.program
 WHERE f.program = 'mallorca-2027' AND NOT s.registration_open AND s.family_capacity IS NULL
 ORDER BY t.paid_at, t.registration_id LIMIT 901`;
 
+const PRODUCTION_CONFIRMED = CONFIRMED.replace('AND NOT s.registration_open AND s.family_capacity IS NULL',
+  `AND EXISTS (SELECT 1 FROM als.production_environment WHERE environment = 'production')
+   AND EXISTS (SELECT 1 FROM als.production_checkouts c WHERE c.registration_id = f.id)`);
+
 export async function reconcileSheets(config, query, getOidc, fetcher = fetch) {
+  const production = config.mode === 'production';
   const owner = randomUUID();
   const locked = await query(`UPDATE als.sheet_sync_lock SET owner = $1::uuid, lease_until = now() + interval '5 minutes'
-    WHERE name = 'registrations' AND lease_until < now() RETURNING name`, [owner]);
+    WHERE name = 'registrations' AND lease_until < now() ${production ? "AND EXISTS (SELECT 1 FROM als.production_environment WHERE environment = 'production')" : ''} RETURNING name`, [owner]);
   if (locked.length !== 1) throw new SyncError('sync-busy');
   try {
-    const rows = await query(CONFIRMED, []);
+    const rows = await query(production ? PRODUCTION_CONFIRMED : CONFIRMED, []);
     if (rows.length > MAX_ROWS) throw new SyncError('sheet-size');
     const token = await sheetToken(config, getOidc, fetcher);
     const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + config.spreadsheetId;
     const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
     const existing = await request(fetcher, base + '/values/' + encodeURIComponent(TAB + '!A:U') + '?valueRenderOption=UNFORMATTED_VALUE', { headers }, 'sheets-read');
-    const data = planSheetUpdate(existing.values || [], rows);
+    const data = planSheetUpdate(existing.values || [], rows, production ? 'production' : 'test');
     if (data.length) await request(fetcher, base + '/values:batchUpdate', {
       method: 'POST', headers, body: JSON.stringify({ valueInputOption: 'RAW', data }),
     }, 'sheets-write');
@@ -169,4 +186,15 @@ export async function scheduleTestSheet(paymentConfig) {
   } catch {
     console.warn('Test spreadsheet sync could not be scheduled');
   }
+}
+
+export async function syncProductionSheet(paymentConfig) {
+  const config = productionSheetsConfig();
+  if (!config) throw new SyncError('production-sheets-config');
+  const { neon } = await import('@neondatabase/serverless');
+  const { getVercelOidcToken } = await import('@vercel/oidc');
+  const sql = neon(paymentConfig.databaseUrl);
+  return reconcileSheets(config, (statement, params) => sql.query(statement, params, {
+    fetchOptions: { signal: AbortSignal.timeout(8000) },
+  }), getVercelOidcToken);
 }

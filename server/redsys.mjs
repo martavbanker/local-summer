@@ -70,7 +70,7 @@ export function paymentFields(config, order) {
     Ds_Signature: sign(parameters, order, config.secret) };
 }
 
-export function verifyNotification(body, config) {
+export function verifyNotification(body, config, expectedAmount = AMOUNT) {
   if (body?.Ds_SignatureVersion !== SIGNATURE_VERSION || typeof body.Ds_MerchantParameters !== 'string' ||
     typeof body.Ds_Signature !== 'string' || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(body.Ds_MerchantParameters) ||
     !/^[A-Za-z0-9+/_-]+={0,2}$/.test(body.Ds_Signature) || body.Ds_MerchantParameters.length > 20000) throw new Error('Invalid notification');
@@ -81,7 +81,7 @@ export function verifyNotification(body, config) {
   const received = Buffer.from(body.Ds_Signature, 'base64');
   if (received.length !== expected.length || !timingSafeEqual(expected, received)) throw new Error('Invalid signature');
   if (String(data.Ds_MerchantCode) !== config.merchant || !/^\d{1,3}$/.test(String(data.Ds_Terminal)) ||
-    Number(data.Ds_Terminal) !== Number(config.terminal) || String(data.Ds_Amount) !== AMOUNT ||
+    Number(data.Ds_Terminal) !== Number(config.terminal) || String(data.Ds_Amount) !== expectedAmount ||
     String(data.Ds_Currency) !== CURRENCY || String(data.Ds_TransactionType) !== '0' ||
     !/^\d{4}$/.test(String(data.Ds_Response))) throw new Error('Unexpected transaction parameters');
   const response = String(data.Ds_Response);

@@ -2,6 +2,7 @@ import { newOrder } from '../server/redsys.mjs';
 import { PRODUCTION_CHECKOUT_READY, PRODUCTION_GATEWAY, productionConfig, productionPaymentFields,
   verifyProductionNotification, validateProductionRegistration, checkoutHash } from '../server/redsys-production.mjs';
 import { openProductionStore } from '../server/production-store.mjs';
+import {scheduleProductionReconciliation} from '../server/production-reconcile.mjs';
 
 function bodyObject(req) {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
@@ -11,7 +12,7 @@ function bodyObject(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-export function createProductionHandler(openStore = openProductionStore, { ready = PRODUCTION_CHECKOUT_READY, getConfig = productionConfig } = {}) {
+export function createProductionHandler(openStore = openProductionStore, { ready = PRODUCTION_CHECKOUT_READY, getConfig = productionConfig, schedule = scheduleProductionReconciliation } = {}) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -33,6 +34,9 @@ export function createProductionHandler(openStore = openProductionStore, { ready
       catch { return res.status(400).send('Invalid notification'); }
       try {
         if (!await (await openStore(config)).apply(notice)) return res.status(404).send('Unknown order');
+        if (notice.status === 'approved') {
+          try { await schedule(config, notice.order); } catch { /* Approval has already committed. Cron will reconcile. */ }
+        }
         return res.status(200).send('OK');
       } catch { return res.status(503).send('Temporary storage failure'); }
     }

@@ -42,12 +42,12 @@ test('production uses the fixed fee and correct signed callback; validates actua
 });
 test('launch lock blocks all starts independently of the flag; closed status and signed notice remain available', async () => {
   let accessed = 0;
-  const handler = createProductionHandler(async () => { accessed++; return { get: async () => ({status: 'pending', order: '123456789012'}), apply: async () => true }; }, {getConfig: () => config});
+  const handler = createProductionHandler(async () => { accessed++; return { get: async () => ({status: 'pending', order: '123456789012'}), apply: async () => true }; }, {getConfig: () => config, schedule: async () => {}});
   assert.deepEqual((await invoke(handler, 'availability', null, config.origin, 'GET')).body, {enabled: false});
   assert.equal((await invoke(handler, 'start', form)).code, 403); assert.equal(accessed, 0);
   assert.equal((await invoke(handler, 'status', {token})).body.status, 'pending');
   assert.equal((await invoke(handler, 'notify', notice('123456789012'))).code, 200);
-  const paused = createProductionHandler(async () => ({ get: async () => ({status: 'approved', order: '123456789012'}), apply: async () => true }), {ready: true, getConfig: () => ({...config, enabled: false})});
+  const paused = createProductionHandler(async () => ({ get: async () => ({status: 'approved', order: '123456789012'}), apply: async () => true }), {ready: true, getConfig: () => ({...config, enabled: false}), schedule: async () => {}});
   assert.equal((await invoke(paused, 'start', form)).code, 403);
   assert.equal((await invoke(paused, 'status', {token})).body.status, 'approved');
   assert.equal((await invoke(paused, 'notify', notice('123456789012'))).code, 200);
@@ -65,7 +65,7 @@ test('simulated enabled API: reserve before signing response, no second form on 
     if (sql.includes('apply_production_notification')) { if (args[0] !== stored) return [{applied: false}]; applied++; if (state !== 'approved') state = args[1]; return [{applied: true}]; }
     if (sql.includes('c.request_hash')) return args[0] === checkoutHash(token) && stored ? [{order: stored, status: state, response: '0000', verifiedAt: null, email: form.email}] : [];
     return [{enabled: true}];
-  }), {ready: true, getConfig: () => config});
+  }), {ready: true, getConfig: () => config, schedule: async () => {}});
   assert.equal((await invoke(handler, 'start', form, 'https://invalid.example')).code, 403);
   assert.equal((await invoke(handler, 'start', {...form, acceptedTerms: false})).code, 400);
   for (const result of ['full', 'closed', 'duplicate']) { forcedResult = result; assert.equal((await invoke(handler, 'start', form)).code, 409); }
