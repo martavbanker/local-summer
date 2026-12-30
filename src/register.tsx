@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
-import { TestRegistration, useTestCheckoutAvailable } from './components/TestRegistration';
+import { TestRegistration, useTestCheckoutAvailable, hasProductionCheckout } from './components/TestRegistration';
 import './index.css';
 
 const waitlistUrl = '/#waitlist';
@@ -11,7 +11,11 @@ const tileStyle = 'grid min-w-0 content-start gap-6 rounded-3xl border border-[#
 
 function RegistrationPage() {
   const testAvailable = useTestCheckoutAvailable();
-  const layoutStyle = testAvailable ? tileStyle : `${tileStyle} md:row-span-3 md:grid-rows-subgrid`;
+  const productionAvailable = useTestCheckoutAvailable(true);
+  const productionReturn = location.origin === 'https://alocalsummer.com' && (new URLSearchParams(location.search).get('payment') === 'return' || hasProductionCheckout());
+  const production = productionAvailable || productionReturn;
+  const checkoutAvailable = testAvailable || production;
+  const layoutStyle = checkoutAvailable ? tileStyle : `${tileStyle} md:row-span-3 md:grid-rows-subgrid`;
   return (
     <div className="flex min-h-screen flex-col bg-[#F8F6F0] font-sans text-[#132E2D] antialiased selection:bg-[#7ED2C8]">
       <Header homePath="/" />
@@ -25,14 +29,14 @@ function RegistrationPage() {
           </p>
         </div>
 
-        <div className={testAvailable ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'grid gap-6 md:grid-cols-2'}>
+        <div className={checkoutAvailable ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'grid gap-6 md:grid-cols-2'}>
           <section className={layoutStyle + ' bg-[#F5F0E6]'}>
             <div className="space-y-2">
               <h2 className="font-serif text-3xl text-[#016278] sm:text-4xl">Ready to join us?</h2>
               <p className="text-[#5A5A40]">Secure your family's spot for Summer 2027.</p>
             </div>
-            {testAvailable ? (
-              <TestRegistration />
+            {checkoutAvailable ? (
+              <TestRegistration key={production ? 'production' : 'test'} production={production} />
             ) : (
               <button
                 type="button"
@@ -44,8 +48,8 @@ function RegistrationPage() {
               </button>
             )}
             <div className="mx-auto max-w-sm space-y-3 text-sm leading-relaxed text-[#5A5A40]">
-              {!testAvailable && <p>The community fee is €2,000 per family and covers all community events throughout the four-week program.</p>}
-              {!testAvailable && (
+              {!checkoutAvailable && <p>The community fee is €2,000 per family and covers all community events throughout the four-week program.</p>}
+              {!checkoutAvailable && (
                 <p id="registration-status" className="font-semibold">Online registration is not yet available.</p>
               )}
             </div>

@@ -35,7 +35,7 @@ export function safeEqual(a, b) {
 export function sign(parameters, order, secret) {
   if (!/^\d{4}[A-Za-z0-9]{0,8}$/.test(order)) throw new Error('Invalid order');
   const key = Buffer.from(secret, 'base64');
-  if (key.length !== 24) throw new Error('Invalid test key');
+  if (key.length !== 24) throw new Error('Invalid signing key');
   const input = Buffer.from(order, 'ascii');
   const padded = Buffer.alloc(Math.ceil(input.length / 8) * 8);
   input.copy(padded);
@@ -88,22 +88,26 @@ export function verifyNotification(body, config) {
   return { order, response, status: Number(response) <= 99 ? 'approved' : response === '9915' ? 'cancelled' : 'declined' };
 }
 
-export function validateTestRegistration(body) {
+export function validateRegistration(body, mode) {
+  if (mode !== 'test' && mode !== 'production') throw new Error('Invalid registration mode');
+  const test = mode === 'test';
   const clean = (s) => typeof s === 'string' ? s.trim() : '';
   const firstName = clean(body?.firstName), lastName = clean(body?.lastName), email = clean(body?.email);
   const phone = clean(body?.phone), country = clean(body?.country);
   const accommodation = body?.accommodation ?? '', referredBy = body?.referredBy ?? '', comments = body?.comments ?? '';
   const adults = body?.adults, children = body?.children, ages = body?.ages;
-  if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80 || !/^[^\s@]+@example\.com$/i.test(email) || email.length > 120 ||
+  if (!firstName || firstName.length > 80 || !lastName || lastName.length > 80 || !(test ? /^[^\s@]+@example\.com$/i : /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/).test(email) || email.length > 120 ||
     !Number.isInteger(adults) || adults < 1 || adults > 10 || !Number.isInteger(children) || children < 0 || children > 10 ||
     !Array.isArray(ages) || ages.length !== children || ages.some(a => !Number.isInteger(a) || a < 0 || a > 17) ||
-    body.acceptedTerms !== true) throw new Error('Invalid test registration. Use fictitious details and an @example.com address.');
-  if (!/^\+[1-9][\d\s()-]*$/.test(phone) || phone.length > 30 || !/^\+[1-9]\d{6,14}$/.test(phone.replace(/[\s()-]/g, '')) || !country || country.length > 80) throw new Error('Please enter a phone number with country code and your country of residence (test details only).');
+    body.acceptedTerms !== true) throw new Error(test ? 'Invalid test registration. Use fictitious details and an @example.com address.' : 'Please review your family details and accept the Terms & Conditions.');
+  if (!/^\+[1-9][\d\s()-]*$/.test(phone) || phone.length > 30 || !/^\+[1-9]\d{6,14}$/.test(phone.replace(/[\s()-]/g, '')) || !country || country.length > 80) throw new Error('Please enter a phone number with country code and your country of residence' + (test ? ' (test details only).' : '.'));
   if (!ACCOMMODATION_PREFERENCES.some(option => option.value === accommodation) || typeof referredBy !== 'string' || referredBy.length > 160 || typeof comments !== 'string' || comments.length > 500) throw new Error('Please review the optional registration details.');
   if (body.termsVersion !== TERMS_VERSION) throw new Error('Terms & Conditions have changed. Refresh the page and review them before continuing.');
   if (body.acknowledgedPrivacy !== true) throw new Error('Please read and acknowledge the Privacy Policy before continuing.');
   if (body.privacyVersion !== PRIVACY_VERSION) throw new Error('The Privacy Policy has changed. Refresh the page and review it before continuing.');
-  // Test-only records: callers must use fictitious details.
+  // The selected server-side mode determines the acknowledgment context.
   const acknowledgedAt = new Date().toISOString();
-  return { firstName, lastName, email, phone: phone.replace(/[\s()-]/g, ''), country, accommodation, referredBy, comments, adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: acknowledgedAt, termsAcceptanceMode: 'test', privacyVersion: PRIVACY_VERSION, privacySha256: PRIVACY_SHA256, privacyAcknowledgedAt: acknowledgedAt, privacyAcknowledgmentMode: 'test' };
+  return { firstName, lastName, email, phone: phone.replace(/[\s()-]/g, ''), country, accommodation, referredBy, comments, adults, children, ages, termsVersion: TERMS_VERSION, termsSha256: TERMS_SHA256, termsAcceptedAt: acknowledgedAt, termsAcceptanceMode: mode, privacyVersion: PRIVACY_VERSION, privacySha256: PRIVACY_SHA256, privacyAcknowledgedAt: acknowledgedAt, privacyAcknowledgmentMode: mode };
 }
+
+export function validateTestRegistration(body) { return validateRegistration(body, 'test'); }

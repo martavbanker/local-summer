@@ -8,7 +8,7 @@ Install dependencies with `npm install`, then run `npm run dev`. `npm run build`
 
 ## Redsys sandbox (Phase 1)
 
-The test flow is intentionally unavailable on production, even if a test flag is accidentally configured there. It only uses the Redsys test gateway and HMAC_SHA256_V1 as instructed by CaixaBank. There is no live gateway, production signing, or real family registration yet. The former Stripe link is no longer used. Do not copy passwords or keys into source or commit `.env` files.
+The test flow is intentionally unavailable on production, even if a test flag is accidentally configured there. It only uses the Redsys test gateway and HMAC_SHA256_V1 as instructed by CaixaBank. The separate production payment adapter exists but is hard-locked closed; no live payment or real family registration is currently enabled. The former Stripe link is no longer used. Do not copy passwords or keys into source or commit `.env` files.
 
 ### Configure a test preview
 
@@ -36,11 +36,40 @@ The approved Summer 2027 T&C PDF is included at `public/documents/terms-and-cond
 
 ## Production blockers
 
-Production payment functionality is intentionally not implemented. Add HMAC_SHA512_V2 signing and verification against actual production credentials, durable transactional registration records, capacity and duplicate payment controls, versioned agreement acceptance, proper privacy safeguards, confirmation emails, refund and reconciliation workflows, rate limiting, and controlled real-payment testing. Confirm international cards and charges with CaixaBank. The current €2,000 test amount is fixed; a referral discount needs a validated server-side eligibility or refund flow before it can affect checkout.
+Production checkout remains intentionally locked. The production-only HMAC_SHA256_V1 adapter, transaction primitives, and form are implemented, but not live-tested. Before opening, complete and test capacity concurrency, duplicate safeguards, versioned acceptance, privacy safeguards, confirmation email and Sheets reconciliation, refunds and safe slot release, anti-abuse limits, and controlled real-payment testing. Confirm international cards and charges with CaixaBank. The current €2,000 test amount is fixed; a referral discount needs a validated server-side eligibility or refund flow before it can affect checkout.
+
+### Production configuration (keep registration closed)
+
+CaixaBank confirmed production merchant code `372155960`, terminal `1`, currency `978` (EUR), SHA-256 signing. Configure only in Vercel Production: `REDSYS_PROD_MERCHANT_CODE`, `REDSYS_PROD_TERMINAL`, `REDSYS_PROD_SECRET_KEY`, `REDSYS_PROD_APP_ORIGIN` (`https://alocalsummer.com`) and `REDSYS_PROD_ENABLED=false`. Never commit the secret key. The production endpoint consumes these values, but checkout is hard-locked closed until launch readiness is established.
+
+Use the separate Neon project `local-summer-registrations-prod`, connected only to Production. After applying `001-registration.sql` and `002-sheet-sync.sql`, apply `004-production-setup.sql` once in that project's SQL Editor. Do not apply `003-email-outbox.sql` (Preview only) to production. The new migration marks the database as production and sets the agreed initial capacity of 30 families while leaving registration closed. It refuses nonempty databases, databases with the test email outbox, and databases without the sheet-sync migration. Verify the selected Neon project before running it: an empty database without a test outbox cannot otherwise be identified conclusively. Verify afterwards:
+
+```sql
+SELECT program, registration_open, family_capacity FROM als.program_settings;
+SELECT environment FROM als.production_environment;
+```
+
+Expected: `mallorca-2027`, `false`, `30`; environment `production`. Capacity enforcement is not implemented yet; do not open registration or change the Vercel flag until it is implemented and tested alongside the remaining launch prerequisites.
+
+### Production checkout database and API (launch locked)
+
+After `004-production-setup.sql` has been verified, apply `005-production-checkout.sql` on `local-summer-registrations-prod` only. It adds a production checkout ledger, atomic reservation function, and an approval function that creates durable, unique family/internal email jobs in the same transaction. It refuses to install on a test or nonempty database or while registration is open. No payment or email is triggered by the migration. The existing Preview email token has been revoked to free up the MailerSend Free plan's single token slot. The separate Production-only variables `MAILERSEND_API_KEY`, `MAILERSEND_PROD_FROM`, `MAILERSEND_PROD_RECIPIENT` are configured; both sender and internal recipient are `info@alocalsummer.com`. No production code currently uses these values.
+
+The reservation function serializes on the program settings row, stores only a hashed checkout capability, and rejects duplicate email or phone and reservations beyond the configured capacity. Until a bank-reconciled release procedure is implemented, all created registrations, even declined or incomplete, count toward capacity. Replayed capabilities return the original order, not a second authorization. Production must not serve another payment form for an existing reservation. The verified-payment function must only be invoked after signature/amount/currency/merchant/terminal validation by server code; it never reverses an approved payment and seeds at most two email jobs per family. The separate `/api/redsys-production` endpoint uses these functions. The default `PRODUCTION_CHECKOUT_READY = false` in `server/redsys-production.mjs` blocks checkout even if the Vercel flag and database setting are accidentally turned on. A valid signed bank notification and capability-bound status lookup remain available independently of the flag; neither can create a checkout. The browser stores only an opaque random capability in session storage before starting a checkout. No production email or Sheet processing has been connected yet. Local Node tests do not execute PostgreSQL; validate the migration and concurrent reservation behavior against PostgreSQL before launch (use an isolated disposable database, not production). Remaining work includes checkout/API/UI, anti-abuse controls, bank reconciliation and safe slot release, production Sheets/email processing and retries, controlled payment testing, least-privilege database access, and operational/legal review.
+
+After installing, verify with read-only checks:
+
+```sql
+SELECT program, registration_open, family_capacity FROM als.program_settings;
+SELECT to_regclass('als.production_checkouts') AS checkout_table,
+       to_regclass('als.production_email_outbox') AS email_table,
+       to_regprocedure('als.reserve_production_checkout(text,text,jsonb)') AS reservation_function,
+       to_regprocedure('als.apply_production_notification(text,text,text)') AS notification_function;
+```
 
 ### Permanent data store (Neon test integration)
 
-New test orders use Neon as the sole source of truth. The former Upstash sandbox is left untouched; its older records and browser status tokens are not compatible with this new flow. For production, provision a separate managed PostgreSQL project in an EU region, with a plan supporting scheduled backups and protected production branches. Never clone real family records into Preview deployments. The initial schema is `server/db/001-registration.sql`. It is not executed during builds. The test API requires the Preview-only `DATABASE_URL` and uses the Neon serverless driver with parameterized SQL. One atomic SQL statement creates both the registration and payment attempt before returning the checkout request. Verified callbacks update the payment atomically; duplicate callbacks preserve verified approval. The test status token is bound to the order and private test access code, and rotations invalidate old status tokens. Registration remains closed by default, with no capacity selected; the test adapter permits only that closed configuration. No real data, card numbers, CVVs, medical records or raw payment gateway payloads belong in this test database. Remove fictitious records when the test project is no longer needed. No production checkout is implemented.
+New test orders use Neon as the sole source of truth. The former Upstash sandbox is left untouched; its older records and browser status tokens are not compatible with this new flow. For production, provision a separate managed PostgreSQL project in an EU region, with a plan supporting scheduled backups and protected production branches. Never clone real family records into Preview deployments. The initial schema is `server/db/001-registration.sql`. It is not executed during builds. The test API requires the Preview-only `DATABASE_URL` and uses the Neon serverless driver with parameterized SQL. One atomic SQL statement creates both the registration and payment attempt before returning the checkout request. Verified callbacks update the payment atomically; duplicate callbacks preserve verified approval. The test status token is bound to the order and private test access code, and rotations invalidate old status tokens. Registration remains closed by default, with no capacity selected; the test adapter permits only that closed configuration. No real data, card numbers, CVVs, medical records or raw payment gateway payloads belong in this test database. Remove fictitious records when the test project is no longer needed. Production checkout remains hard-locked closed.
 
 After deploying to the test branch, repeat the approved, declined and cancelled Redsys tests using fictitious data. In Neon SQL Editor (test database), verify with these read-only queries:
 
