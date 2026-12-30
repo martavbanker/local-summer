@@ -138,7 +138,7 @@ export const INCLUDED_SERVICES = [
   },
   {
     title: "Curated family-friendly accommodation options",
-    description: "A curated list of family-friendly boutique apartments with fast Wi-Fi, air conditioning, full kitchens, and child-safe spaces in prime locations.",
+    description: "Explore our curated family-friendly apartments, suites and villas, or arrange your own accommodation independently.",
   },
   {
     title: "Local support before and during your stay",
@@ -189,12 +189,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: "What type of accommodation options will be available?",
-    answer: "We will offer a selection of apartments at different price points, all located within a 15-minute drive of the camp in a nearby beach town.\n\nOur goal is to have families staying close to one another, fostering the sense of community that makes A Local Summer special and making it easy to get together, socialize, and enjoy local life.\n\nFor those looking for a more elevated experience, we will also offer a selection of high-end villas with 4–5 bedrooms.\n\nBoth apartments and villas can be shared by multiple families who wish to stay together.",
+    answer: "Families can choose from our recommended apartments, suites and villas at different price points, or book their own accommodation independently. Staying at one of our recommended properties is not a requirement for joining A Local Summer.\n\nWe recommend staying near Portals Nous to make the camp commute and community activities convenient. Our goal is to have families staying close to one another, fostering the sense of community that makes A Local Summer special.\n\nAccommodation is booked and paid for separately, directly with your chosen accommodation provider.",
     category: "Housing",
   },
   {
     question: "Is this a tour group or resort package?",
-    answer: "Neither! Local Summer provides the ideal infrastructure (vetted housing, child enrichment program, fast Wi-Fi, local concierge, and cohort community) so your family can live authentically in Spain with complete freedom and no tourist stress.",
+    answer: "Neither! Local Summer provides curated accommodation recommendations, a child enrichment program, local concierge support and a community of families so you can live authentically in Spain with the freedom to choose your own accommodation.",
     category: "Logistics",
   },
 ];

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { WaitlistFormData } from '../types';
 import { Sparkles, CheckCircle, ArrowRight, Shield } from 'lucide-react';
+import { privacyUrl, privacyVersion } from '../registrationConfig';
 
 export const WaitlistSection: React.FC = () => {
   const [formData, setFormData] = useState<WaitlistFormData>({
@@ -66,6 +67,7 @@ export const WaitlistSection: React.FC = () => {
           numChildren: formData.numChildren,
           childrenAges: formData.childrenAges.length > 0 ? formData.childrenAges.join(', ') : 'None selected',
           comments: formData.comments,
+          privacyNoticeVersion: privacyVersion,
         }),
       });
 
@@ -299,6 +301,10 @@ export const WaitlistSection: React.FC = () => {
                   className="w-full px-4 py-3 rounded-xl border border-[#016278]/20 focus:border-[#D97757] focus:ring-2 focus:ring-[#D97757]/30 outline-none transition-all text-sm bg-white disabled:opacity-60"
                 />
               </div>
+
+              <p className="text-xs leading-relaxed text-[#5A5A40]">
+                By joining the waitlist, you're requesting updates about Summer 2027, including important dates, pricing and registration details. You can unsubscribe from optional updates at any time. Read our <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[#016278] underline underline-offset-2">Privacy Policy</a> to learn how we use your family's information.
+              </p>
 
               {/* Submit Button */}
               <button
