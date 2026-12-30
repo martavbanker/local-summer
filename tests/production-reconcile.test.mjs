@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { productionSheetsConfig, planSheetUpdate, reconcileSheets, HEADERS } from '../server/sheets-sync.mjs';
 import { productionEmailConfig, productionEmailPayload, reconcileProductionEmails } from '../server/production-email-sync.mjs';
 import { createReconcileHandler } from '../api/production-reconcile.js';
-const env = { VERCEL_ENV: 'production', GCP_AUDIENCE: 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-prod/providers/vercel', GCP_SERVICE_ACCOUNT_EMAIL: 'als-registrations-prod@a-local-summer-registrations.iam.gserviceaccount.com', GOOGLE_SHEETS_ID: 'abcdefghijklmnopqrstuvwxyz0123456789', MAILERSEND_API_KEY: 'mock-key', MAILERSEND_PROD_FROM: 'info@alocalsummer.com', MAILERSEND_PROD_RECIPIENT: 'info@alocalsummer.com' };
+const env = { VERCEL_ENV: 'production', GCP_AUDIENCE: 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-production/providers/vercel', GCP_SERVICE_ACCOUNT_EMAIL: 'als-registrations-prod@a-local-summer-registrations.iam.gserviceaccount.com', GOOGLE_SHEETS_ID: 'abcdefghijklmnopqrstuvwxyz0123456789', MAILERSEND_API_KEY: 'mock-key', MAILERSEND_PROD_FROM: 'info@alocalsummer.com', MAILERSEND_PROD_RECIPIENT: 'info@alocalsummer.com' };
 const sheet = productionSheetsConfig(env);
 const email = productionEmailConfig(env);
 const familyId = '12345678-1234-1234-1234-123456789012';
@@ -13,7 +13,7 @@ test('production Sheets and email credentials reject test environment, test acco
   assert.ok(sheet); assert.ok(email);
   assert.equal(productionSheetsConfig({...env, VERCEL_ENV: 'preview'}), null);
   assert.equal(productionSheetsConfig({...env, GCP_SERVICE_ACCOUNT_EMAIL: env.GCP_SERVICE_ACCOUNT_EMAIL.replace('-prod', '-test')}), null);
-  assert.equal(productionSheetsConfig({...env, GCP_AUDIENCE: env.GCP_AUDIENCE.replace('-prod', '-test')}), null);
+  assert.equal(productionSheetsConfig({...env, GCP_AUDIENCE: env.GCP_AUDIENCE.replace('als-vercel-production', 'als-vercel-test')}), null);
   assert.equal(productionEmailConfig({...env, VERCEL_ENV: 'preview'}), null);
   assert.equal(productionEmailConfig({...env, MAILERSEND_PROD_FROM: 'hello@test-example.mlsender.net'}), null);
   assert.equal(productionEmailConfig({...env, MAILERSEND_PROD_RECIPIENT: 'external@example.com'}), null);
@@ -45,12 +45,20 @@ test('production Sheets maps real contacts and preserves manual columns, avoids 
   assert.equal(touched, false);
 });
 test('confirmation email only addressed to the verified family; internal message has no contact details', () => {
-  const job = {redsys_order: order, kind: 'family', email: row.email};
+  const job = {redsys_order: order, kind: 'family', email: row.email, first_name: 'Sofía'};
   assert.deepEqual(productionEmailPayload(email, job).to, [{email: row.email}]);
   assert.match(productionEmailPayload(email, job).text, /€2,000/);
+  assert.match(productionEmailPayload(email, job).text, /^Hi Sofía,/);
+  assert.match(productionEmailPayload(email, job).text, /one community event per week/);
+  assert.match(productionEmailPayload(email, job).text, /What’s next\?/);
+  assert.match(productionEmailPayload(email, job).text, /book your own stay/);
+  assert.match(productionEmailPayload(email, job, new Date('2027-01-15T07:59:00Z')).text, /Early bird pricing ends on January 14/);
+  assert.doesNotMatch(productionEmailPayload(email, job, new Date('2027-01-15T08:00:00Z')).text, /Early bird pricing ends/);
+  assert.match(productionEmailPayload(email, {...job, first_name: undefined}).text, /^Dear family,/);
   const internal = productionEmailPayload(email, {...job, kind: 'internal'});
   assert.deepEqual(internal.to, [{email: email.recipient}]);
   assert.ok(!JSON.stringify(internal).includes(row.email));
+  assert.ok(!JSON.stringify(internal).includes(job.first_name));
   assert.throws(() => productionEmailPayload(email, {...job, redsys_order: 'DEMO-ONLY'}));
 });
 test('simulated production email reconciliation claims jobs once across repeated calls and flags uncertain deliveries', async () => {
@@ -61,11 +69,11 @@ test('simulated production email reconciliation claims jobs once across repeated
     if (sql.includes('interrupted-send')) return [];
     if (sql.startsWith('SELECT j.registration_id')) { assert.match(sql,/p.status = 'approved'/); return [...jobs.values()].filter(j => j.status === 'pending'); }
     if (sql.startsWith('UPDATE als.production_email_outbox j')) {
-      assert.match(sql,/j.status = 'pending'/); assert.match(sql,/production_environment/);
+      assert.match(sql,/j.status = 'pending'/); assert.match(sql,/production_environment/); assert.match(sql,/e.first_name/);
       const job = jobs.get(args[1]);
       if (job.status !== 'pending') return [];
       job.status = 'sending'; job.attempts++;
-      return [{kind: job.kind, redsys_order: order, attempts:job.attempts, email: row.email}];
+      return [{kind: job.kind, redsys_order: order, attempts:job.attempts, email: row.email, first_name: row.first_name}];
     }
     if (sql.startsWith('UPDATE als.production_email_outbox SET status = $3')) { jobs.get(args[1]).status = args[2]; return []; }
     return [...jobs.values()].map(j => ({status:j.status,count:1}));

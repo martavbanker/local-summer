@@ -9,6 +9,11 @@ export function emailConfig(env = process.env) {
   return { key, from, recipient };
 }
 
+export function campBookingNextSteps(now = new Date()) {
+  const reminder = now < new Date('2027-01-15T00:00:00-08:00') ? ' Early bird pricing ends on January 14 (Pacific Time).' : '';
+  return 'Over the next few weeks, we will send you all the accommodation details so you can book your own stay. We will also share the next steps for booking camp.' + reminder;
+}
+
 export function emailPayload(config, kind, order = null) {
   if (!KINDS.includes(kind) || (order !== null && !/^\d{12}$/.test(order))) throw Error('Invalid email job');
   const reference = order || 'DEMO-ONLY';
@@ -16,13 +21,14 @@ export function emailPayload(config, kind, order = null) {
     ? 'TEST ONLY — a simulated payment was verified. No money was charged and no actual registration was created.'
     : 'DEMO ONLY — this is a sample email. No payment was attempted and no registration was created.';
   const lines = kind === 'family' ? [
-    'Dear family,', '',
+    'Hi Sample,', '',
     'Welcome to A Local Summer! We are so excited to spend next summer with you in Mallorca.', '',
     'Your community fee payment of €2,000 per family has been confirmed.',
     'Program: June 20 – July 17, 2027',
     'Payment reference: ' + reference, '',
-    'The community fee covers the community events throughout the program. Camp and accommodation are booked and paid for separately.',
-    'We will be in touch with more information about next steps, camp and accommodation.', '',
+    'The community fee covers one community event per week throughout the program. Camp and accommodation are booked and paid for separately.',
+    'What’s next?', '',
+    campBookingNextSteps(), '',
     'If you have any questions, just reply to this email.', '',
     'See you in Mallorca!',
     'Marta & Pilar',

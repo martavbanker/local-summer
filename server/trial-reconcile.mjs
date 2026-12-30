@@ -10,7 +10,7 @@ export function trialSheetRows(row) {
 }
 export function trialEmailPayload(config, row, kind) {
   trialSheetRows(row);
-  const sample = productionEmailPayload(config, { kind, redsys_order: row.redsys_order, email: config.recipient });
+  const sample = productionEmailPayload(config, { kind, redsys_order: row.redsys_order, email: config.recipient, first_name: 'Sample' });
   return {...sample, subject: '[LIVE TRIAL €1] ' + sample.subject,
     text: 'PRIVATE LIVE TRIAL: €1 real payment verified. No family registration or reservation was created.\n\n' + sample.text.replace('Your community fee payment of €2,000 per family has been confirmed.', 'The private €1 trial payment has been confirmed.').replace('A family registration has a verified community fee payment.', 'A private €1 trial has a verified payment.').replace('Community fee: €2,000', 'Trial payment: €1').replace('Check the private registration database and family tracker for details.', 'Check the private Live trial spreadsheet tab for details.')};
 }

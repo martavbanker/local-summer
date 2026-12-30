@@ -195,7 +195,7 @@ export function TestRegistration({ production = false }: { production?: boolean 
     </fieldset>
     <div className="rounded-xl border border-[#016278]/20 bg-[#FDFBF7] p-4 space-y-2">
       <div className="flex items-baseline justify-between gap-3"><h3 className="font-serif text-xl text-[#016278]">Community fee</h3><span className="text-xl font-bold text-[#016278]">€2,000</span></div>
-      <p className="text-sm text-[#5A5A40]">Per family, covering all community events throughout the four-week program. Camp and accommodation are not included in this payment.</p>
+      <p className="text-sm text-[#5A5A40]">Per family, covering one community event per week throughout the program. Camp and accommodation are not included in this payment.</p>
     </div>
     <div className="space-y-2 border-t border-[#016278]/20 pt-4 text-sm">
       <a href={termsUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[#016278] underline underline-offset-2">Read the Terms &amp; Conditions (PDF, opens in a new tab)</a>

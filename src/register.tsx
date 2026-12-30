@@ -49,7 +49,7 @@ function RegistrationPage() {
               </button>
             )}
             <div className="mx-auto max-w-sm space-y-3 text-sm leading-relaxed text-[#5A5A40]">
-              {!checkoutAvailable && <p>The community fee is €2,000 per family and covers all community events throughout the four-week program.</p>}
+              {!checkoutAvailable && <p>The community fee is €2,000 per family and covers one community event per week throughout the program.</p>}
               {!checkoutAvailable && (
                 <p id="registration-status" className="font-semibold">Online registration is not yet available.</p>
               )}
