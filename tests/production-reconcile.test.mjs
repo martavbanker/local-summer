@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { productionSheetsConfig, planSheetUpdate, reconcileSheets, HEADERS } from '../server/sheets-sync.mjs';
 import { productionEmailConfig, productionEmailPayload, reconcileProductionEmails } from '../server/production-email-sync.mjs';
 import { createReconcileHandler } from '../api/production-reconcile.js';
-const env = { VERCEL_ENV: 'production', GCP_AUDIENCE: 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-production/providers/vercel', GCP_SERVICE_ACCOUNT_EMAIL: 'als-registrations-prod@a-local-summer-registrations.iam.gserviceaccount.com', GOOGLE_SHEETS_ID: 'abcdefghijklmnopqrstuvwxyz0123456789', MAILERSEND_API_KEY: 'mock-key', MAILERSEND_PROD_FROM: 'info@alocalsummer.com', MAILERSEND_PROD_RECIPIENT: 'info@alocalsummer.com' };
+const env = { VERCEL_ENV: 'production', GCP_AUDIENCE: 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-production/providers/vercel', GCP_SERVICE_ACCOUNT_EMAIL: 'als-registrations-production@a-local-summer-registrations.iam.gserviceaccount.com', GOOGLE_SHEETS_ID: 'abcdefghijklmnopqrstuvwxyz0123456789', MAILERSEND_API_KEY: 'mock-key', MAILERSEND_PROD_FROM: 'info@alocalsummer.com', MAILERSEND_PROD_RECIPIENT: 'info@alocalsummer.com' };
 const sheet = productionSheetsConfig(env);
 const email = productionEmailConfig(env);
 const familyId = '12345678-1234-1234-1234-123456789012';
@@ -12,7 +12,7 @@ const row = {registration_id: familyId, first_name: 'Sample', last_name: 'Family
 test('production Sheets and email credentials reject test environment, test account or incorrect recipients', () => {
   assert.ok(sheet); assert.ok(email);
   assert.equal(productionSheetsConfig({...env, VERCEL_ENV: 'preview'}), null);
-  assert.equal(productionSheetsConfig({...env, GCP_SERVICE_ACCOUNT_EMAIL: env.GCP_SERVICE_ACCOUNT_EMAIL.replace('-prod', '-test')}), null);
+  assert.equal(productionSheetsConfig({...env, GCP_SERVICE_ACCOUNT_EMAIL: env.GCP_SERVICE_ACCOUNT_EMAIL.replace('als-registrations-production', 'als-registrations-test')}), null);
   assert.equal(productionSheetsConfig({...env, GCP_AUDIENCE: env.GCP_AUDIENCE.replace('als-vercel-production', 'als-vercel-test')}), null);
   assert.equal(productionEmailConfig({...env, VERCEL_ENV: 'preview'}), null);
   assert.equal(productionEmailConfig({...env, MAILERSEND_PROD_FROM: 'hello@test-example.mlsender.net'}), null);

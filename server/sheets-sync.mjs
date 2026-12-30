@@ -31,7 +31,7 @@ export function productionSheetsConfig(env = process.env) {
   if (env.VERCEL_ENV !== 'production') return null;
   const { GCP_AUDIENCE: audience, GCP_SERVICE_ACCOUNT_EMAIL: serviceAccount, GOOGLE_SHEETS_ID: spreadsheetId } = env;
   if (audience !== 'https://iam.googleapis.com/projects/806255318160/locations/global/workloadIdentityPools/als-vercel-production/providers/vercel' ||
-    serviceAccount !== 'als-registrations-prod@a-local-summer-registrations.iam.gserviceaccount.com' ||
+    serviceAccount !== 'als-registrations-production@a-local-summer-registrations.iam.gserviceaccount.com' ||
     !/^[A-Za-z0-9_-]{20,150}$/.test(spreadsheetId || '')) return null;
   return { audience, serviceAccount, spreadsheetId, mode: 'production' };
 }
