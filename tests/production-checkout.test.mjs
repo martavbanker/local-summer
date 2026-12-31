@@ -7,7 +7,7 @@ import { createProductionHandler } from '../api/redsys-production.js';
 import { TERMS_VERSION } from '../shared/terms.mjs';
 import { PRIVACY_VERSION } from '../shared/privacy.mjs';
 const secret = Buffer.alloc(24, 42).toString('base64');
-const env = { VERCEL_ENV: 'production', REDSYS_PROD_ENABLED: 'true', REDSYS_PROD_MERCHANT_CODE: '999999999', REDSYS_PROD_TERMINAL: '1', REDSYS_PROD_SECRET_KEY: secret, REDSYS_PROD_APP_ORIGIN: 'https://alocalsummer.com', DATABASE_URL: 'postgresql://test:test@ep-fake.eu-central-1.aws.neon.tech/neondb?sslmode=require' };
+const env = { VERCEL_ENV: 'production', REDSYS_PROD_ENABLED: 'true', REDSYS_PROD_MERCHANT_CODE: '999999999', REDSYS_PROD_TERMINAL: '1', REDSYS_PROD_SECRET_KEY: secret, REDSYS_PROD_APP_ORIGIN: 'https://www.alocalsummer.com', DATABASE_URL: 'postgresql://test:test@ep-fake.eu-central-1.aws.neon.tech/neondb?sslmode=require' };
 const config = productionConfig(env);
 const token = 'ab'.repeat(32);
 const form = { firstName: 'Sample', lastName: 'Family', email: 'family@example.net', phone: '+12025550142', country: 'US', adults: 2, children: 1, ages: [5], accommodation: 'independent', referredBy: '', comments: '', acceptedTerms: true, termsVersion: TERMS_VERSION, acknowledgedPrivacy: true, privacyVersion: PRIVACY_VERSION, token, amount: 1 };
@@ -24,14 +24,16 @@ async function invoke(handler, action, body, origin = config.origin, method = 'P
 }
 test('production config rejects preview, wrong origin/key/db and never uses test credentials', () => {
   assert.ok(config); assert.equal(PRODUCTION_CHECKOUT_READY, false);
-  for (const change of [{ VERCEL_ENV: 'preview' }, { REDSYS_PROD_APP_ORIGIN: 'https://other.invalid' }, { REDSYS_PROD_SECRET_KEY: 'bad' }, { DATABASE_URL: '' }, { REDSYS_PROD_SECRET_KEY: undefined, REDSYS_SECRET_KEY: secret }]) assert.equal(productionConfig({...env, ...change}), null);
+  for (const change of [{ VERCEL_ENV: 'preview' }, { REDSYS_PROD_APP_ORIGIN: 'https://other.invalid' }, { REDSYS_PROD_APP_ORIGIN: 'https://alocalsummer.com' }, { REDSYS_PROD_SECRET_KEY: 'bad' }, { DATABASE_URL: '' }, { REDSYS_PROD_SECRET_KEY: undefined, REDSYS_SECRET_KEY: secret }]) assert.equal(productionConfig({...env, ...change}), null);
   assert.equal(productionConfig({...env, REDSYS_PROD_ENABLED: 'false'}).enabled, false);
   assert.throws(() => productionPaymentFields({...config, enabled: false}, '123456789012'));
 });
 test('production uses the fixed fee and correct signed callback; validates actual family form', () => {
   const fields = productionPaymentFields(config, '123456789012');
   const p = JSON.parse(Buffer.from(fields.Ds_MerchantParameters, 'base64'));
-  assert.equal(p.DS_MERCHANT_MERCHANTURL, 'https://alocalsummer.com/api/redsys-production?action=notify');
+  assert.equal(p.DS_MERCHANT_MERCHANTURL, 'https://www.alocalsummer.com/api/redsys-production?action=notify');
+  assert.equal(p.DS_MERCHANT_URLOK, 'https://www.alocalsummer.com/register?payment=return');
+  assert.equal(p.DS_MERCHANT_URLKO, p.DS_MERCHANT_URLOK);
   assert.equal(p.DS_MERCHANT_AMOUNT, '200000'); assert.equal(p.DS_MERCHANT_CURRENCY, '978'); assert.equal(p.DS_MERCHANT_TRANSACTIONTYPE, '0');
   assert.equal(fields.Ds_Signature, sign(fields.Ds_MerchantParameters, '123456789012', secret));
   assert.equal(validateProductionRegistration(form).termsAcceptanceMode, 'production');

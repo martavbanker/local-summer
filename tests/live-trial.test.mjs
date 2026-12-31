@@ -4,7 +4,7 @@ import {trialConfig, trialFields, verifyTrialNotice, trialStore, newTrialOrder} 
 import {sign, verifyNotification} from '../server/redsys.mjs';
 import {createTrialHandler} from '../api/redsys-trial.js';
 import {trialSheetRows, trialEmailPayload, reconcileTrial} from '../server/trial-reconcile.mjs';
-const env = {VERCEL_ENV:'production', REDSYS_PROD_ENABLED:'false', REDSYS_PROD_MERCHANT_CODE:'123456789', REDSYS_PROD_TERMINAL:'1', REDSYS_PROD_SECRET_KEY:Buffer.alloc(24,7).toString('base64'), REDSYS_PROD_APP_ORIGIN:'https://alocalsummer.com',DATABASE_URL:'postgresql://test:fake@test.neon.tech/db?sslmode=require', REDSYS_TRIAL_ENABLED:'true', REDSYS_TRIAL_ACCESS_CODE:'a'.repeat(64)};
+const env = {VERCEL_ENV:'production', REDSYS_PROD_ENABLED:'false', REDSYS_PROD_MERCHANT_CODE:'123456789', REDSYS_PROD_TERMINAL:'1', REDSYS_PROD_SECRET_KEY:Buffer.alloc(24,7).toString('base64'), REDSYS_PROD_APP_ORIGIN:'https://www.alocalsummer.com',DATABASE_URL:'postgresql://test:fake@test.neon.tech/db?sslmode=require', REDSYS_TRIAL_ENABLED:'true', REDSYS_TRIAL_ACCESS_CODE:'a'.repeat(64)};
 const config = trialConfig(env), token = 'b'.repeat(64), order = '000112345678';
 function notice(amount='100', ref=order, response='0000') {
   const p = Buffer.from(JSON.stringify({Ds_Order:ref,Ds_Amount:amount,Ds_Currency:'978',Ds_MerchantCode:config.merchant,Ds_Terminal:'001',Ds_TransactionType:'0',Ds_Response:response})).toString('base64');
@@ -18,7 +18,7 @@ test('trial is production only, disabled if normal checkout enabled or without a
 test('trial signs fixed EUR 1 and isolated callback; normal verifier refuses EUR 1',()=>{
   const fields = trialFields(config,order);
   const p = JSON.parse(Buffer.from(fields.Ds_MerchantParameters,'base64'));
-  assert.equal(p.DS_MERCHANT_AMOUNT,'100');assert.equal(p.DS_MERCHANT_CURRENCY,'978');assert.match(p.DS_MERCHANT_MERCHANTURL,/redsys-trial\?action=notify$/);
+  assert.equal(p.DS_MERCHANT_AMOUNT,'100');assert.equal(p.DS_MERCHANT_CURRENCY,'978');assert.equal(p.DS_MERCHANT_MERCHANTURL,'https://www.alocalsummer.com/api/redsys-trial?action=notify');assert.equal(p.DS_MERCHANT_URLOK,'https://www.alocalsummer.com/register?trial=1');assert.equal(p.DS_MERCHANT_URLKO,p.DS_MERCHANT_URLOK);
   assert.equal(fields.Ds_Signature,sign(fields.Ds_MerchantParameters,order,config.secret));
   assert.equal(verifyTrialNotice(notice(),config).status,'approved');
   assert.throws(()=>verifyNotification(notice(),config));
