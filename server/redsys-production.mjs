@@ -10,7 +10,7 @@ export function productionConfig(env = process.env) {
   const { REDSYS_PROD_MERCHANT_CODE: merchant, REDSYS_PROD_TERMINAL: terminal, REDSYS_PROD_SECRET_KEY: secret,
     REDSYS_PROD_APP_ORIGIN: origin, DATABASE_URL: databaseUrl } = env;
   if (!/^\d{9}$/.test(merchant || '') || !/^\d{1,3}$/.test(terminal || '') || !/^[A-Za-z0-9+/]{32}$/.test(secret || '') ||
-    origin !== 'https://alocalsummer.com') return null;
+    origin !== 'https://www.alocalsummer.com') return null;
   try {
     const db = new URL(databaseUrl);
     if (!['postgres:', 'postgresql:'].includes(db.protocol) || !db.hostname.endsWith('.neon.tech') ||

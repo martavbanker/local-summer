@@ -40,7 +40,7 @@ Production checkout remains intentionally locked. The production-only HMAC_SHA25
 
 ### Production configuration (keep registration closed)
 
-CaixaBank confirmed production merchant code `372155960`, terminal `1`, currency `978` (EUR), SHA-256 signing. Configure only in Vercel Production: `REDSYS_PROD_MERCHANT_CODE`, `REDSYS_PROD_TERMINAL`, `REDSYS_PROD_SECRET_KEY`, `REDSYS_PROD_APP_ORIGIN` (`https://alocalsummer.com`) and `REDSYS_PROD_ENABLED=false`. Never commit the secret key. The production endpoint consumes these values, but checkout is hard-locked closed until launch readiness is established.
+CaixaBank confirmed production merchant code `372155960`, terminal `1`, currency `978` (EUR), SHA-256 signing. Configure only in Vercel Production: `REDSYS_PROD_MERCHANT_CODE`, `REDSYS_PROD_TERMINAL`, `REDSYS_PROD_SECRET_KEY`, `REDSYS_PROD_APP_ORIGIN` (`https://www.alocalsummer.com`) and `REDSYS_PROD_ENABLED=false`. Never commit the secret key. The production endpoint consumes these values, but checkout is hard-locked closed until launch readiness is established.
 
 Use the separate Neon project `local-summer-registrations-prod`, connected only to Production. After applying `001-registration.sql` and `002-sheet-sync.sql`, apply `004-production-setup.sql` once in that project's SQL Editor. Do not apply `003-email-outbox.sql` (Preview only) to production. The new migration marks the database as production and sets the agreed initial capacity of 30 families while leaving registration closed. It refuses nonempty databases, databases with the test email outbox, and databases without the sheet-sync migration. Verify the selected Neon project before running it: an empty database without a test outbox cannot otherwise be identified conclusively. Verify afterwards:
 
@@ -174,7 +174,7 @@ With the owner’s approval, deploy the closed application to the canonical prod
 origin. Verify the public registration remains closed and cron initializes the
 production sheet. Confirm CaixaBank supports the €1 real charge and check refund
 procedure/fees. Enable the trial only when ready and redeploy. Visit
-`https://alocalsummer.com/register?trial=1` in the same browser tab throughout.
+`https://www.alocalsummer.com/register?trial=1` in the same browser tab throughout.
 The access code, explicit consent and one-record database limit prevent a second
 trial checkout. The amount is fixed at 100 EUR cents on the server. Pay personally
 on the real Redsys page. Do not retry or clear the trial record after an uncertain

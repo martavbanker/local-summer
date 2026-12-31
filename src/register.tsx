@@ -13,7 +13,7 @@ const tileStyle = 'grid min-w-0 content-start gap-6 rounded-3xl border border-[#
 function RegistrationPage() {
   const testAvailable = useTestCheckoutAvailable();
   const productionAvailable = useTestCheckoutAvailable(true);
-  const productionReturn = location.origin === 'https://alocalsummer.com' && (new URLSearchParams(location.search).get('payment') === 'return' || hasProductionCheckout());
+  const productionReturn = location.origin === 'https://www.alocalsummer.com' && (new URLSearchParams(location.search).get('payment') === 'return' || hasProductionCheckout());
   const production = productionAvailable || productionReturn;
   const checkoutAvailable = testAvailable || production;
   const layoutStyle = checkoutAvailable ? tileStyle : `${tileStyle} md:row-span-3 md:grid-rows-subgrid`;
@@ -80,6 +80,6 @@ function RegistrationPage() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {location.origin === 'https://alocalsummer.com' && new URLSearchParams(location.search).get('trial') === '1' ? <LiveTrial /> : <RegistrationPage />}
+    {location.origin === 'https://www.alocalsummer.com' && new URLSearchParams(location.search).get('trial') === '1' ? <LiveTrial /> : <RegistrationPage />}
   </StrictMode>,
 );
